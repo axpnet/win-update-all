@@ -32,12 +32,16 @@ Set these under **Settings → Secrets and variables → Actions**:
 | Secret | Content | Used for |
 | --- | --- | --- |
 | `SIGNING_CERT_PFX_BASE64` | Base64 of a `.pfx`/`.p12` code-signing certificate (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) | Authenticode signing of the module files |
-| `SIGNING_CERT_PASSWORD` | Password of that PFX (empty string if unprotected) | Unlocking the PFX in the runner |
+| `SIGNING_CERT_PASSWORD` | Password of that PFX | Unlocking the PFX in the runner |
 | `PSGALLERY_API_KEY` | API key from https://www.powershellgallery.com/account (never commit it) | `Publish-Module` to the gallery |
 
 Both signing secrets must be present for signing to run; the gallery
-publish needs only `PSGALLERY_API_KEY`. Missing secrets never fail the
-release: the corresponding step is skipped and the job summary says so.
+publish needs only `PSGALLERY_API_KEY`. The PFX password is required:
+GitHub secrets cannot be empty, and the workflow only enables signing
+when both values are non-empty, so an unprotected PFX still needs a
+placeholder password set on the certificate and stored here. Missing
+secrets never fail the release: the corresponding step is skipped and
+the job summary says so.
 
 ## Cutting a release
 
