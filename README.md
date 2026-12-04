@@ -1,121 +1,122 @@
 # WinUpdateAll
 
-A PowerShell module that updates everything Windows offers in one run:
+[![CI](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml/badge.svg)](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml)
 
-1. **Apps and programs**: winget
-2. **Microsoft Store apps**: MDM/WinRT scan
-3. **Windows Update**: the native COM API (`Microsoft.Update.Session`)
-4. **Microsoft Defender**: antivirus definitions
-
-It is built for people who run it by hand on their own machines, on clients'
-machines, and from scheduled tasks: visible progress, time limits, honest
-per-update results, sane reboot logic, and a machine-readable report at the
-end.
-
-## Why it differs from a plain updater
-
-- **No phase can stay silent.** Every long operation runs in a separate job
-  and the window prints a heartbeat with the elapsed time; past a per-phase
-  time limit the job is stopped and the run moves on instead of hanging
-  forever.
-- **Pending reboots are detected first.** If updates are already installed
-  and waiting for the reboot, Windows Update is skipped: reinstalling on top
-  of a pending reboot is the fastest way to get `0x8024200B` and long
-  fruitless waits. Only the `RebootRequired` and `RebootPending` registry
-  keys block; `PendingFileRenameOperations` is almost always installer
-  leftover and counts as a warning, not a block.
-- **The Windows version upgrade is treated separately.** Feature updates
-  (for example "Windows 11, version 26H2") take tens of minutes and are not
-  installed unless you ask for them, and never from a scheduled task unless you
-  explicitly enable them.
-- **The outcome is per single update**, not one verdict for the whole batch.
-- **Leftover winget packages get real advice.** When an app stays behind,
-  the two possible causes are explained and, when winget declares the
-  install-technology mismatch, ready-to-paste `winget uninstall`/`install`
-  commands with the real package ids are printed.
-- **Everything is logged** to `%LOCALAPPDATA%\WinUpdateAll\`, and a JSON or
-  HTML report can be written next to it.
+WinUpdateAll is a PowerShell module that updates winget packages, Microsoft
+Store apps, Windows Update and Microsoft Defender signatures in one run. It is
+designed for visible progress rather than silent automation: watched jobs print
+heartbeats and enforce time limits, results are reported per package or update
+where available, reboot detection separates blocking conditions from advisory
+leftovers, Windows feature updates are opt-in, and winget packages left behind
+are explained instead of guessed.
 
 ## Requirements
 
-- Windows 10 or 11
+- Windows 10 or Windows 11
 - Windows PowerShell 5.1 or PowerShell 7
-- Administrator rights for real updates (`-CheckOnly`, `-WhatIf` and
-  `-SelfTest` do not need them; without admin the command relaunches itself
-  with UAC)
+- `winget.exe` for the winget phase (App Installer; package id
+  `Microsoft.WinGet.Client`)
+- Administrator rights for real updates. `-CheckOnly`, `-WhatIf` and
+  `-SelfTest` do not need them; without admin, `Invoke-WinUpdateAll` relaunches
+  itself with UAC.
+
+If winget is missing, the winget phase reports the problem and the other
+phases still run. You can also skip it explicitly with `-SkipWinget`.
 
 ## Install
 
-From the PowerShell Gallery (once published):
+From the PowerShell Gallery, once the first release is published:
 
 ```powershell
 Install-Module WinUpdateAll -Scope CurrentUser
 Import-Module WinUpdateAll
 ```
 
-Or from a GitHub Release zip:
+The Gallery package is coming with the first release; it is not published
+yet.
+
+From a GitHub release zip, once a release is available:
 
 ```powershell
-# download WinUpdateAll-vX.Y.Z.zip from the releases page, then:
-Expand-Archive .\WinUpdateAll-vX.Y.Z.zip -DestinationPath $env:USERPROFILE\Modules
-Import-Module "$env:USERPROFILE\Modules\WinUpdateAll\WinUpdateAll.psd1"
-```
-
-From a clone of this repository:
-
-```powershell
+# Download the zip from https://github.com/axpnet/win-update-all/releases,
+# extract it, then import the module manifest.
 Import-Module .\WinUpdateAll\WinUpdateAll.psd1
 ```
 
-**Recommended, optional:** `Install-Module Microsoft.WinGet.Client -Scope CurrentUser`.
-It is the official winget PowerShell module; when present, the winget
-scan uses its structured objects instead of parsing winget's text table
-(`-WingetBackend` / the `wingetBackend` config key control this; the
-module never installs it for you).
+From a source checkout:
+
+```powershell
+git clone https://github.com/axpnet/win-update-all.git
+Import-Module .\win-update-all\WinUpdateAll\WinUpdateAll.psd1
+```
 
 ## Quick start
 
 ```powershell
-Invoke-WinUpdateAll                          # asks before installing
-Invoke-WinUpdateAll -Auto                   # installs everything, no prompts
-Invoke-WinUpdateAll -CheckOnly -Auto        # reports only, installs nothing
-Invoke-WinUpdateAll -WhatIf -Auto           # lists what would be installed
-Invoke-WinUpdateAll -Auto -ReportPath .\run.html   # HTML report afterwards
+Invoke-WinUpdateAll                          # check, then ask before installing
+Invoke-WinUpdateAll -Auto                   # install without phase prompts
+Invoke-WinUpdateAll -CheckOnly -Auto        # report only; install nothing
+Invoke-WinUpdateAll -WhatIf -Auto           # list what would be installed
+Invoke-WinUpdateAll -Auto -ReportPath .\run.html
 Invoke-WinUpdateAll -SelfTest               # built-in diagnostics
 ```
 
-Or run it as a script, which also gives you a process exit code:
+For Task Scheduler or scripts, use the script entry point to get a process
+exit code:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinUpdateAll.ps1 -Auto -Quiet
 ```
 
+## Run limits and heartbeats
+
+Long-running operations run in separate jobs. The console prints job status
+lines and a heartbeat roughly every 15 seconds for the first two
+minutes, then roughly every minute. Each watched operation has a time limit:
+
+| Operation | Limit |
+| --- | --- |
+| winget source update | 5 minutes |
+| winget upgrade | 45 minutes |
+| Windows Update search | 20 minutes |
+| Windows Update install | 60 minutes, or 120 minutes with feature updates |
+| Store scan trigger | 5 minutes |
+| Defender signature update | 15 minutes |
+
+The winget package-list scan and post-upgrade re-check are not separately
+time-limited today. The Store limit covers starting the scan; the Store
+service may continue downloading and installing in the background afterward.
+A timed-out job is stopped and the run reports the phase accordingly instead
+of hanging forever.
+
 ## Commands
 
 ### Invoke-WinUpdateAll
 
-Runs the four phases. Returns one `WinUpdateAll.RunResult` object on the
-pipeline (start/end time, machine, PowerShell version, per-phase status,
-winget packages with from/to/result, Windows Update entries with KB, kind
-and HResult, Defender signature before/after, reboot state with blocking and
-advisory reasons, log path).
+Runs the four phases and returns one `WinUpdateAll.RunResult` object on the
+pipeline when the run completes in the current session. If the command
+relaunches itself with UAC, the original call returns without a result; the
+elevated run writes its own log and report. The object contains the
+start/end time, machine, PowerShell version,
+per-phase status, winget packages with from/to/result, Windows Update entries
+with KB/kind/result/HResult, Defender signature before/after, reboot state,
+log path, report path and outcome.
 
 | Parameter | Effect |
 | --- | --- |
-| `-Auto` | Installs everything without asking for confirmation |
-| `-CheckOnly` | Only checks; installs nothing |
-| `-WhatIf` | Lists what would be installed; changes nothing |
-| `-Confirm` | Forces the interactive confirmation prompts |
-| `-IncludeFeatureUpdates` | Also installs the Windows version upgrade |
-| `-SkipDrivers` | Leaves drivers alone |
-| `-IgnorePendingReboot` | Forces Windows Update even with a pending reboot |
-| `-SkipWinget` `-SkipStore` `-SkipWindowsUpdate` `-SkipDefender` | Skip a single phase |
-| `-Exclude <id...>` | Winget package ids to leave alone (exact match) |
-| `-ReportPath <file>` | Writes the result as `.json` or `.html` |
-| `-Quiet` | Only the summary on the console; details go to the log |
-| `-Language <culture>` | UI culture override (`it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`) |
-| `-WingetBackend <auto\|client\|text>` | Winget scan backend (`auto` = client module if installed, else text) |
-| `-SelfTest` | Self-diagnostics; alias for `Test-WinUpdateAll` |
+| `-Auto` | Installs without the winget/Windows Update confirmation prompts. It does not reboot by itself. |
+| `-CheckOnly` | Checks and reports; installs nothing. The winget source index may still be refreshed. |
+| `-WhatIf` | Lists what would be installed; installs nothing and needs no admin. The winget source index may still be refreshed. |
+| `-Confirm` | Common parameter accepted by the cmdlet. It does not change the module's phase prompts today; those are controlled by `-Auto`, `-CheckOnly` and `-WhatIf`. |
+| `-IncludeFeatureUpdates` | Also installs Windows version/feature updates. Off by default. |
+| `-SkipDrivers` | Leaves Windows Update drivers out of the install set. |
+| `-IgnorePendingReboot` | Forces Windows Update even when a blocking pending reboot was found. |
+| `-SkipWinget` `-SkipStore` `-SkipWindowsUpdate` `-SkipDefender` | Skips one phase. |
+| `-Exclude <id...>` | Skips winget packages by exact package id. |
+| `-ReportPath <file>` | Writes the result as `.json` or `.html`. |
+| `-Quiet` | Keeps only the summary on the console; details go to the log. |
+| `-Language <culture>` | UI culture override such as `it-IT` or `de-DE`. |
+| `-SelfTest` | Runs the built-in diagnostics; does not touch updates. |
 
 ```powershell
 Invoke-WinUpdateAll -Auto -Exclude 'Git.Git','7zip.7zip' -ReportPath .\run.html
@@ -125,11 +126,10 @@ $r.WingetPackages | Format-Table Id, From, To, Result
 
 ### Get-WinUpdateAllStatus
 
-Read-only health check; no elevation needed where possible. Returns an
-object (and prints a pretty table) with: pending reboot (blocking and
-advisory, with reasons), Windows Update service state, last successful WU
-install date, Defender signature version and age, winget version, free space
-on the system drive, and whether a WU install is already running.
+Read-only health check. Returns an object, also shown as a formatted list,
+with pending-reboot state, Windows Update service state, last successful WU
+install, Defender signature version and age, winget version, system-drive free
+space and whether a Windows Update install appears to be running.
 
 ```powershell
 Get-WinUpdateAllStatus
@@ -137,19 +137,23 @@ Get-WinUpdateAllStatus
 
 ### Test-WinUpdateAll
 
-The built-in self-diagnostics as its own command: console, job heartbeat,
-job time limit and job output encoding. Returns pass/fail per check. Does
-not touch any update and does not need admin. `-SelfTest` on
-`Invoke-WinUpdateAll` still works as an alias.
+Runs the self-diagnostics as a standalone command and returns one
+pass/warn/fail object per check. It does not touch updates and does not need
+admin. Expected duration is about one minute.
 
 ```powershell
 Test-WinUpdateAll
+Test-WinUpdateAll | Where-Object Result -eq 'fail'
 ```
+
+`Invoke-WinUpdateAll -SelfTest` runs the same diagnostics but does not return
+the structured result objects.
 
 ### Get-WinUpdateAllConfig / Set-WinUpdateAllConfig
 
-Optional JSON config at `%APPDATA%\WinUpdateAll\config.json`. Explicit
-parameters on `Invoke-WinUpdateAll` always win over the file.
+Read or write the optional JSON config at
+`%APPDATA%\WinUpdateAll\config.json`. Explicit `Invoke-WinUpdateAll`
+parameters always win over the file.
 
 ```powershell
 Get-WinUpdateAllConfig
@@ -158,70 +162,84 @@ Set-WinUpdateAllConfig -Exclude 'Git.Git' -Language it-IT
 Set-WinUpdateAllConfig -Clear
 ```
 
-Supported keys: `exclude`, `skipDrivers`, `includeFeatureUpdates`,
-`skipStore`, `skipDefender`, `logRetention` (default 15), `language`,
-`wingetBackend` (`auto`, `client` or `text`).
-Unknown keys in the file are refused with a clear message.
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `exclude` | string array | `[]` | Winget package ids to skip. |
+| `skipDrivers` | boolean | `false` | Skip Windows Update drivers. |
+| `includeFeatureUpdates` | boolean | `false` | Include Windows feature updates. |
+| `skipStore` | boolean | `false` | Skip the Microsoft Store phase. |
+| `skipDefender` | boolean | `false` | Skip the Defender phase. |
+| `logRetention` | integer | `15` | Number of `WinUpdateAll_*.log` files to keep; minimum 1. |
+| `language` | string | none | UI culture for future runs. |
+
+Unknown keys are refused. A malformed file makes `Invoke-WinUpdateAll` warn
+and use defaults; `Get-WinUpdateAllConfig` and `Set-WinUpdateAllConfig`
+surface the JSON error. On `Set-WinUpdateAllConfig`, `-Language` writes the
+`language` config key; it does not switch the current console language.
 
 ### Register-WinUpdateAllTask / Unregister-WinUpdateAllTask
 
-Scheduled task that runs `Invoke-WinUpdateAll -Auto -ReportPath ...` at a
-chosen time, with highest privileges, on AC power only by default.
-Feature updates are never enabled in a task unless you ask for them.
+Registers or removes a scheduled task that runs
+`Invoke-WinUpdateAll -Auto -Quiet -ReportPath ...` through `powershell.exe`
+(Windows PowerShell 5.1). The task uses the highest privileges, runs only
+while the selected user is logged on, stores no password, and does not start
+on battery power by default. The task command does not include
+`-IncludeFeatureUpdates`; feature updates can still be enabled for those runs
+by `includeFeatureUpdates` in the config file.
 
 ```powershell
-Register-WinUpdateAllTask -At '2026-12-07 03:00' -WhatIf   # preview the task
+Register-WinUpdateAllTask -At '2026-12-07 03:00' -WhatIf
 Register-WinUpdateAllTask -TaskName 'WinUpdateAll Nightly' -At '03:00' -Daily `
     -ReportPath 'D:\reports\wu.html'
 Unregister-WinUpdateAllTask -TaskName 'WinUpdateAll Nightly' -WhatIf
 ```
 
-`-IncludeFeatureUpdates` exists but is off by default on purpose: a
-scheduled feature update takes tens of minutes.
-
-The task is registered with `-LogonType Interactive`: it runs only while
-you are logged on and no password is stored. If the PC reboots or nobody
-is logged on at the scheduled time, the run is skipped. Running whether
-or not someone is logged on (for example as `SYSTEM`) is possible but a
-deliberate non-default: it widens what unattended code can touch.
+If the PC reboots or nobody is logged on at the scheduled time, the run is
+skipped. `Register-WinUpdateAllTask -Language` localizes the registration
+messages; the generated task does not currently embed a language override.
 
 ### New-WinUpdateAllShortcut
 
-Desktop shortcut that launches the module command interactively, elevated
-via the .lnk RunAsUser flag with `powershell.exe`.
+Creates a desktop shortcut that launches the module interactively through
+`powershell.exe` and sets the `.lnk` RunAsUser flag, so Windows asks for UAC
+elevation when the shortcut is launched.
 
 ```powershell
 New-WinUpdateAllShortcut -WhatIf
-New-WinUpdateAllShortcut -Name 'Aggiorna PC.lnk'
+New-WinUpdateAllShortcut -Name 'Update this PC.lnk'
 ```
 
 ### Get-WinUpdateAllHistory
 
-Reads the last N JSON reports / logs and lists runs with their outcome.
+Scans `%LOCALAPPDATA%\WinUpdateAll` recursively for JSON reports and `.log`
+files and lists the most recent runs. JSON files containing a WinUpdateAll
+result show their outcome; `.log` entries are marked `(log only)` and JSON
+files without that result shape are ignored.
 
 ```powershell
 Get-WinUpdateAllHistory -Last 10
+Get-WinUpdateAllHistory -Path 'D:\reports' -Last 30
 ```
 
 ## Script entry point and exit codes
 
 `WinUpdateAll.ps1` at the repository root runs the module command and exits
-with a code, for Task Scheduler or other scripts:
+with a code for Task Scheduler or other scripts:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | everything fine |
-| 1 | something failed |
-| 2 | nothing failed but a reboot is required |
-| 3 | run aborted (no elevation, UAC cancelled, phase timeout) |
+| 0 | success |
+| 1 | failed |
+| 2 | reboot required |
+| 3 | aborted (no elevation, UAC cancelled or phase timeout) |
 
-Note: when the script is not elevated it relaunches itself with UAC and the
-parent exits 3 while the elevated child keeps running and writes its own
-report; run scheduled tasks elevated to get a meaningful exit code.
+When the script is not elevated it relaunches itself with UAC; the parent
+exits 3 while the elevated child writes its own result. Run scheduled tasks
+elevated to get a meaningful exit code.
 
 ## Configuration file
 
-`%APPDATA%\WinUpdateAll\config.json`, optional. Example:
+Optional JSON file at `%APPDATA%\WinUpdateAll\config.json`:
 
 ```json
 {
@@ -235,83 +253,99 @@ report; run scheduled tasks elevated to get a meaningful exit code.
 }
 ```
 
+## How it decides
+
+### Pending reboot
+
+Before Windows Update runs, WinUpdateAll checks two blocking registry
+signals:
+
+- `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired`
+- `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending`
+
+For a normal install run, either key makes the Windows Update phase report
+`pending-reboot` and skip installation; reboot first, or use
+`-IgnorePendingReboot` to force it. `-CheckOnly` and `-WhatIf` still search
+and report instead of skipping. `PendingFileRenameOperations` is treated as
+advisory only: it is usually installer leftover, not a Windows Update reboot
+blocker.
+
+### Feature updates and drivers
+
+Windows Update results are classified as normal updates, drivers and
+feature/version upgrades. Normal updates are selected by default. Drivers are
+also selected unless `-SkipDrivers` or `skipDrivers` is set. Feature updates
+are excluded unless `-IncludeFeatureUpdates`, `includeFeatureUpdates` in
+config, or `-IncludeFeatureUpdates` at task registration is used.
+
+### Leftover winget packages
+
+After `winget upgrade --all`, WinUpdateAll re-checks the upgrade list and
+reports each package as `updated`, `left-behind`, `skipped` or
+`would-update`. For `left-behind` packages it explains the two common causes:
+
+1. The app needs a restart and still reports the old version.
+2. The new package uses a different install technology and winget cannot
+   overwrite it in place.
+
+When winget's output contains a recognized install-technology mismatch, the
+run prints ready-to-paste `winget uninstall --id <id> --exact` and
+`winget install --id <id> --exact` commands with the real package ids, plus
+backup/wait/UAC warnings. Otherwise it prints the generic form with `<id>`.
+The module never suggests `winget upgrade --uninstall-previous`; it does not
+run the printed uninstall/install commands itself.
+
 ## Languages
 
-UI languages: `en-US` (base), `it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`.
-Override with `-Language` or the `language` config key; unknown cultures
-fall back to `en-US`. All tables carry the same keys: a Pester test fails
-on any missing or extra key.
+The UI is available in six cultures: `en-US`, `it-IT`, `de-DE`, `fr-FR`,
+`es-ES` and `pt-BR`. English is the base culture. Choose a language with
+`-Language <culture>` or the `language` config key; use the full culture name.
+Unsupported non-empty values fall back to `en-US`; an empty value means no
+override. At import time the module also checks the Windows UI culture and
+uses a matching table when one exists.
 
-## Security
+## Logs, reports and privacy
 
-- The module elevates only to do what you asked: installing updates,
-  writing the scheduled task or the shortcut. `-CheckOnly`, `-WhatIf`
-  and `-SelfTest` never need admin and never install anything.
-- It never reboots the machine by itself: a reboot is offered only at
-  the end of an interactive run and only after your confirmation.
-- It never installs `Microsoft.WinGet.Client` or any other module on
-  its own; the structured winget backend is used only when you install
-  it yourself.
-- Scheduled tasks run only while you are logged on (`Interactive`
-  logon type); no password is stored.
-- Releases from `v0.1.0` on are Authenticode-signed when the release
-  secrets are configured. Verify a downloaded copy with:
+Console output is transcribed to
+`%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll_yyyyMMdd-HHmmss.log`. The last
+`logRetention` logs (default 15) are kept. Logs can contain the computer
+name, update and package names/ids/versions, Windows Update titles and result
+codes, Defender signature versions, file paths and error text.
 
-  ```powershell
-  Get-AuthenticodeSignature .\WinUpdateAll\WinUpdateAll.psd1
-  ```
-
-  `Status` should read `Valid` (or `UnknownError` for a self-signed
-  dev certificate; check the signer yourself in that case).
+`-ReportPath` writes a JSON or self-contained HTML report to the path you
+choose. The HTML report uses inline CSS, localized labels and a `lang`
+attribute; values are HTML-encoded. See [SECURITY.md](SECURITY.md) for the
+full data-handling notes.
 
 ## Safety notes
 
-- The Store phase cannot be checked read-only: the MDM scan installs updates
-  directly, so it is skipped under `-CheckOnly`.
-- The WU install re-reads the update list inside the job and installs by
-  UpdateID, so the selection cannot go stale between search and install.
-- If winget reports an app still behind after the upgrade, the output
-  explains the two possible causes:
-  1. the app needs a restart and still reports the old version: reboot and
-     re-check;
-  2. the new version uses a different install technology and winget will
-     not overwrite it. In that case only `winget uninstall --id <id> --exact`
-     followed by `winget install --id <id> --exact` gets through, with the
-     real ids printed for you. Back up the app's data first (some
-     uninstallers also delete `%APPDATA%\<app>`), wait for the old install
-     folder to disappear before installing, and check for a UAC prompt
-     hidden in the taskbar if the install seems stuck.
-- The module **never** suggests `winget upgrade --uninstall-previous` for
-  this case: measured in the field, winget refuses it with the same block.
-- The module never reboots the machine by itself unless you confirm at the
-  end of an interactive run.
-- Scheduled tasks never enable feature updates unless asked.
+- The Store phase cannot be checked read-only: the MDM scan can start Store
+  updates directly, so `-CheckOnly` and `-WhatIf` skip it.
+- The Windows Update install re-reads the update list inside the job and
+  installs by UpdateID, so the selection does not go stale between search and
+  install.
+- `-Auto` bypasses the winget and Windows Update confirmation prompts, but it
+  still requires elevation for a real run and never reboots by itself.
+- Interactive runs may ask before rebooting; the reboot prompt defaults to
+  No. `-Auto`, `-CheckOnly` and `-WhatIf` never schedule a reboot.
+- winget package installers, Windows Update and the Store remain the trust
+  boundary for the software they install. Review `-CheckOnly`/`-WhatIf`
+  output and use `-Exclude` or phase skips where needed.
 
-## FAQ
+## Documentation
 
-**An app is still on the old version after the run. Why?**
-Either it needs a restart (winget still sees the old version until the app
-restarts) or the new package uses a different install technology and winget
-cannot overwrite in place. The run output tells you which case applies and,
-for the second, prints the exact uninstall/install commands.
+- [SECURITY.md](SECURITY.md) - security model, supported versions and
+  vulnerability reporting
+- [ACCESSIBILITY.md](ACCESSIBILITY.md) - console, screen reader, report and
+  localization notes
+- [CONTRIBUTING.md](CONTRIBUTING.md) - development setup and pull requests
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) - community standards
+- [CHANGELOG.md](CHANGELOG.md) - release history
+- [LICENSE](LICENSE) - GNU General Public License v3.0
 
-**Can I run it unattended?**
-Yes: `Invoke-WinUpdateAll -Auto -Quiet -ReportPath .\run.json` from a
-scheduled task or `WinUpdateAll.ps1` for a real exit code.
+## License
 
-**Where are the logs?**
-`%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll_*.log`; the last `logRetention`
-files (default 15) are kept. JSON/HTML reports go wherever `-ReportPath`
-points.
-
-## Development
-
-```powershell
-# lint (must report nothing)
-Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
-
-# tests (Pester 5, on both shells)
-Invoke-Pester ./tests
-```
-
-CI runs both on `windows-latest` for Windows PowerShell 5.1 and PowerShell 7.
+WinUpdateAll is free software under the GNU General Public License v3.0. It is
+distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See [LICENSE](LICENSE).
