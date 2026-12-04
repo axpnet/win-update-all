@@ -8,18 +8,16 @@ supported.
 
 | Version | Supported |
 | --- | --- |
-| Latest `0.x` minor | Yes |
-| Earlier `0.x` minors | No |
+| 0.1.x | Yes |
 | Unreleased source snapshots | No |
-
-There are no signed releases yet. When versioned releases start, this table
-will be updated with the concrete supported versions.
 
 ## Reporting a vulnerability
 
 Report vulnerabilities privately through GitHub private vulnerability
 reporting: open the repository's **Security** tab and choose **Report a
 vulnerability**. Do not open a public issue for a suspected vulnerability.
+If that option is not available, open an issue that only asks for a private
+contact, without any detail of the problem.
 
 Please include:
 
@@ -55,8 +53,8 @@ WinUpdateAll delegates updates to Windows and winget components:
 
 | Area | What is invoked |
 | --- | --- |
-| winget | `winget.exe source update --disable-interactivity`; a scan with `winget.exe upgrade --include-unknown --accept-source-agreements --disable-interactivity --source winget`; installation with `winget.exe upgrade --all --source winget --include-unknown --silent --accept-package-agreements --accept-source-agreements --disable-interactivity` |
-| Windows Update | `Microsoft.Update.Session` COM search (`IsInstalled=0 AND IsHidden=0`), download and install of selected UpdateIDs. The installer re-reads the list and accepts update EULAs before installing. If the COM search returns an error, it starts `UsoClient.exe StartInteractiveScan` as a fallback; a search timeout is reported separately and does not start the fallback. |
+| winget | `winget.exe source update --disable-interactivity`. The scan and the check after the upgrade use `Get-WinGetPackage -Source winget` from the `Microsoft.WinGet.Client` module when it is installed, otherwise `winget.exe upgrade --include-unknown --accept-source-agreements --disable-interactivity --source winget`. The install runs `winget.exe upgrade --all --source winget --include-unknown --silent --accept-package-agreements --accept-source-agreements --disable-interactivity`, or the same command with `--id <id> --exact` for each package when `-Exclude` is in use. |
+| Windows Update | `Microsoft.Update.Session` COM search (`IsInstalled=0 AND IsHidden=0`), download and install of selected UpdateIDs. The installer re-reads the list and accepts update EULAs before installing. If the COM search returns an error during a real run, it starts `UsoClient.exe StartInteractiveScan` as a fallback, which lets Windows apply its own update policy; `-CheckOnly` and `-WhatIf` only report the error. A search timeout never starts the fallback. |
 | Microsoft Store | `Get-CimInstance`/`Invoke-CimMethod` against `MDM_EnterpriseModernAppManagement_AppManagement01.UpdateScanMethod`. Windows Store components handle the rest in the background. |
 | Defender | `Get-MpComputerStatus` and `Update-MpSignature`. |
 | Status/history | Read-only WU history queries, Defender status, `winget.exe --version`, disk and process checks, and local report/log parsing. |
@@ -109,33 +107,36 @@ software inventory details.
 
 ### Scheduled task identity
 
-`Register-WinUpdateAllTask` creates a task that runs as the selected
-interactive user with the highest privileges. It uses `powershell.exe`,
+`Register-WinUpdateAllTask` must be run elevated. It creates a task that runs
+as the user who registered it, with the highest privileges. It uses `powershell.exe`,
 `-NoProfile` and `-ExecutionPolicy Bypass` for that process only, imports the
 module from its current path and runs `Invoke-WinUpdateAll -Auto -Quiet
 -ReportPath ...`. The task:
 
 - runs only while that user is logged on
 - stores no password
-- does not start on battery power by default
-- skips feature updates unless registered with `-IncludeFeatureUpdates`
+- does not start on battery power, and stops if the computer switches to
+  battery
+- passes `-IncludeFeatureUpdates` only when registered with it (the
+  `includeFeatureUpdates` config key still applies, see above)
 
 Because the action embeds the module and report paths, review the generated
 task before relying on it, and re-register if the module folder moves.
 
 ### Verifying releases
 
-No signed release exists yet. When signed releases are published, download
-the signed asset and verify it before use:
+Releases are Authenticode-signed only once a code-signing certificate is
+configured for the project; until then releases are unsigned. The zip itself is not signed: the signatures are on the module
+files inside it. After extracting, check every file:
 
 ```powershell
-Get-AuthenticodeSignature -FilePath <signed-asset>
+Get-ChildItem .\WinUpdateAll -Recurse -Include *.ps1,*.psm1,*.psd1,*.ps1xml |
+    Get-AuthenticodeSignature |
+    Format-Table Status, @{ n = 'Signer'; e = { $_.SignerCertificate.Subject } }, Path
 ```
 
-Require `Status` to be `Valid` and the signer certificate to chain to the
-expected publisher. Do not bypass `NotSigned`, `HashMismatch`, untrusted
-signer or timestamp warnings. If a release also publishes hashes or a
-catalog, verify those as documented in the release notes.
+Every file must show `Valid` and the expected signer. Do not use a copy that
+shows `NotSigned`, `HashMismatch` or an untrusted signer.
 
 ## Scope
 

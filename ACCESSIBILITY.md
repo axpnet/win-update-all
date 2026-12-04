@@ -32,10 +32,10 @@ WinUpdateAll.
 - Watched jobs print status lines and a heartbeat about every 15 seconds for
   the first two minutes, then about every minute. See
   [README.md](README.md#run-limits-and-heartbeats) for the operation limits.
-- `-Quiet` keeps only the summary on the console and moves detail to the log.
-  It also suppresses live heartbeats/status detail while the run is in
-  progress, so it is best for unattended runs rather than interactive screen
-  reader use.
+- `-Quiet` keeps only the prompts and the summary on the console and moves
+  detail to the log. When a prompt is shown, the list it asks about is shown
+  too. Live heartbeats are not printed, so `-Quiet` suits unattended runs
+  better than interactive screen reader use.
 - In normal mode the log file path is printed during the run; under `-Quiet`
   it appears in the final summary. Logs are console transcripts and contain
   the same detail that would have been displayed.
@@ -51,12 +51,16 @@ WinUpdateAll.
 
 ## Prompts and time limits
 
-There are no countdown or time-limited prompts. `Read-Host` prompts wait for
+No prompt has a time limit. `Read-Host` prompts wait for
 input:
 
 - winget and Windows Update install prompts show `[S/n]`; pressing Enter
   accepts the default Yes.
 - the reboot prompt shows `[s/N]`; pressing Enter accepts the default No.
+  Answering yes restarts the computer after a 30-second countdown, which
+  `shutdown /a` cancels.
+- the `[S/n]` hint is the same in every language; an answer starting with
+  `s` or `y` means yes.
 - unless `-Auto` or `-WhatIf` is used, interactive runs end with a
   "press ENTER" pause.
 
@@ -68,10 +72,10 @@ operations; they do not answer prompts for you.
 
 The UI string tables are available for `en-US`, `it-IT`, `de-DE`, `fr-FR`,
 `es-ES` and `pt-BR`. Choose a language with `-Language <culture>` or the
-`language` config key; use the full culture name. Unsupported non-empty
-values fall back to `en-US`; an empty value means no override. If no
-override is given, the module checks the Windows UI culture at import time
-and uses a matching table when one exists.
+`language` config key. A culture without its own table uses the table of the
+same language when there is one (`de-AT` uses `de-DE`), otherwise English;
+an empty value means no override. Without an override, the module follows
+the Windows display language of the session.
 
 ## Known gaps
 
@@ -79,7 +83,8 @@ and uses a matching table when one exists.
   the classic console may refuse the requested size; the winget table can
   wrap on narrow windows.
 - `-Quiet` gives no live console detail, including heartbeats, until the run
-  finishes.
+  finishes, apart from prompts and the lists they refer to.
+- The `[S/n]` prompt hint is not translated.
 - Some informational lines use color for emphasis without a status marker.
 - winget's own output can contain formatting outside WinUpdateAll's control.
 - The HTML report has headings and `lang`, but not every table has `<th>`
