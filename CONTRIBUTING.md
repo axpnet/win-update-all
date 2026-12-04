@@ -1,6 +1,6 @@
-# AGENTS.md
+# Contributing
 
-Conventions for contributors working in this repository.
+Conventions for anyone contributing to this repository.
 
 ## Compatibility
 
