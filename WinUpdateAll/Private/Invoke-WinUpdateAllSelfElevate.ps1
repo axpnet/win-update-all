@@ -25,13 +25,20 @@ function Invoke-WinUpdateAllSelfElevate {
         }
         if ($null -eq $val -or "$val" -eq '') { continue }
         if ($val -is [array]) {
-            foreach ($item in @($val)) {
-                $esc = ([string]$item) -replace "'", "''"
-                $switches += ('-{0} ''{1}''' -f $name, $esc)
+            # One -Name 'a','b' per parameter: repeating -Name is rejected
+            # by the parameter binder ("specified more than once").
+            $items = foreach ($item in @($val)) {
+                "'" + (([string]$item) -replace "'", "''") + "'"
             }
+            $switches += ('-{0} {1}' -f $name, ($items -join ','))
         }
         else {
-            $esc = ([string]$val) -replace "'", "''"
+            $raw = [string]$val
+            # The elevated process may start in a different working
+            # directory: hand it an absolute path resolved against the
+            # caller's $PWD.
+            if ($name -eq 'ReportPath') { $raw = Resolve-WinUpdateAllPath -Path $raw }
+            $esc = $raw -replace "'", "''"
             $switches += ('-{0} ''{1}''' -f $name, $esc)
         }
     }
