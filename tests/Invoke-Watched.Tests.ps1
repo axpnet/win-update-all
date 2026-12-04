@@ -14,6 +14,21 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'collects :: status lines in .Status and not in .Output' {
+        InModuleScope WinUpdateAll {
+            $r = Invoke-Watched -Label 'status job' -Work {
+                '::first status line'
+                '::second status line'
+                'plain result'
+            }
+            @($r.Status) | Should -Contain 'first status line'
+            @($r.Status) | Should -Contain 'second status line'
+            @($r.Status).Count | Should -Be 2
+            @($r.Output) | Should -Contain 'plain result'
+            @($r.Output) | Should -Not -Contain 'first status line'
+        }
+    }
+
     It 'times out on a fractional limit' {
         InModuleScope WinUpdateAll {
             $r = Invoke-Watched -Label 'timeout job' -LimitMinutes 0.05 -Work {
@@ -30,6 +45,34 @@ Describe 'Invoke-Watched' {
             $r = Invoke-Watched -Label 'failing job' -Work { throw 'boom' }
             $r.TimedOut | Should -BeFalse
             $r.Error     | Should -Not -BeNullOrEmpty
+        }
+    }
+
+    It 'indents :: status lines and heartbeats like the phase output' {
+        InModuleScope WinUpdateAll {
+            $savedStrings = $script:Strings
+            $script:Quiet = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            try {
+                Set-WinUpdateAllCulture -Culture 'en-US'
+                $null = Invoke-Watched -Label 'indent job' -HeartbeatSeconds 1 -Work {
+                    Start-Sleep -Seconds 2
+                    '::hello status'
+                    'done'
+                }
+                $lines = @($script:QuietBuffer | Where-Object { $_ })
+                $lines | Should -Contain '       hello status'
+                $beats = @($lines | Where-Object { $_ -match 'running for' })
+                $beats.Count | Should -BeGreaterThan 0
+                foreach ($b in $beats) {
+                    $b.StartsWith('       ') | Should -BeTrue -Because "heartbeat not indented: '$b'"
+                }
+            }
+            finally {
+                $script:Quiet = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+                $script:Strings = $savedStrings
+            }
         }
     }
 

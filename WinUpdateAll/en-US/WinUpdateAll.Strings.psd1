@@ -4,9 +4,13 @@
     'Ui.Banner'               = 'FULL WINDOWS UPDATE'
     'Ui.ModeCheckOnly'        = 'Mode: check only'
     'Ui.ModeAuto'             = 'Mode: automatic (no confirmation)'
+    'Ui.ModeWhatIf'          = 'Mode: WhatIf (nothing will be installed)'
+    'Ui.ModeQuiet'          = 'Mode: quiet (summary on console, detail in the log)'
     'Ui.LogLine'              = 'Log: {0}'
     'Ui.PressEnter'           = 'Press ENTER to close'
     'Ui.TranscriptMissing'    = '(transcript not available)'
+    'Ui.NoLogFile'            = '(no log file)'
+    'Ui.QuietDetailHeader'    = '--- run detail (console output suppressed by -Quiet) ---'
     'Ui.NotEvaluated'         = 'not evaluated'
     'Ui.WtSkipped'            = 'Windows Terminal detected (WT_SESSION): resize skipped by choice'
     'Ui.ClassicReport'        = 'classic console: limit {0}x{1} (physical {2}x{3}), window {4}x{5} -> {6}x{7}, buffer {8}x{9} -> {10}x{11}; {12}'
@@ -30,6 +34,7 @@
 
     # Confirm-Action
     'Confirm.CheckOnly'       = 'CheckOnly mode active: installing nothing.'
+    'Confirm.WhatIf'          = 'WhatIf mode active: installing nothing.'
 
     # Pending reboot
     'Reboot.Blocking.Warn'    = 'There are already-installed updates waiting for the reboot: {0}.'
@@ -75,9 +80,19 @@
     'Winget.CauseHeader'      = 'Two possible causes, the winget lines above say which:'
     'Winget.Cause1'           = '1) the app asks for a reboot and reports the old version until it restarts;'
     'Winget.Cause2'           = '2) the new version uses a different installation technology and winget'
-    'Winget.Cause3'           = '   does not overwrite it. Then uninstall the previous one:'
-    'Winget.Cause4'           = '   Only for apps that do not lose data or settings.'
-    'Winget.UninstallHintFmt' = '   winget upgrade --id {0} --exact --uninstall-previous'
+    'Winget.Cause3'           = '   cannot overwrite it. For each app above, run:'
+    'Winget.UninstallCmdFmt'  = '   winget uninstall --id {0} --exact'
+    'Winget.InstallCmdFmt'    = '   winget install --id {0} --exact'
+    'Winget.GenericLead'      = '   Generic form: replace <id> with the package id.'
+    'Winget.GenericUninstall' = '   winget uninstall --id <id> --exact'
+    'Winget.GenericInstall'   = '   winget install --id <id> --exact'
+    'Winget.WarnBackup'       = '   Back up the app''s data first: some uninstallers also delete %APPDATA%\<app>.'
+    'Winget.WarnWait'         = '   Wait for the old install folder to disappear before installing (NSIS uninstallers can finish in the background).'
+    'Winget.WarnUac'          = '   If the install seems stuck, check for a UAC prompt hidden in the taskbar.'
+    'Winget.NoUninstallPrevious' = '   Do NOT use the uninstall-previous mode of winget: it is refused with the same error.'
+    'Winget.ExcludedFmt'      = '{0} package(s) excluded (-Exclude or config).'
+    'Winget.WhatIfStep'       = 'WhatIf: the {0} update(s) listed above would be installed; nothing was changed.'
+    'Winget.ReportWhatIfFmt'  = '{0} would be updated (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} updated'
     'Winget.ReportSkippedFmt' = '{0} available (skipped)'
 
@@ -91,6 +106,9 @@
     'Store.FailedReport'      = 'failed'
     'Store.Started'           = 'Scan started: the Store downloads and installs in the background.'
     'Store.StartedReport'     = 'scan started'
+    'Store.WhatIf'            = 'WhatIf mode active: not starting the Store scan.'
+    'Store.WhatIfHint'        = 'The Store does not expose a queryable list: the scan installs directly.'
+    'Store.ReportWhatIf'      = 'would scan (WhatIf)'
 
     # Windows Update phase
     'Wu.Skipped'              = 'Skipped on request (-SkipWindowsUpdate).'
@@ -114,6 +132,7 @@
     'Wu.NothingSelected'      = 'Nothing to install with the current options.'
     'Wu.FoundNoneSelectedFmt' = '{0} found, 0 selected'
     'Wu.AvailableSkippedFmt'  = '{0} available (skipped)'
+    'Wu.WhatIfReportFmt'      = '{0} would be installed (WhatIf)'
     'Wu.ConfirmFmt'           = 'Download and install {0} updates?'
     'Wu.InstallTimeoutFmt'    = 'Windows Update did not finish within {0} minutes: I closed the client.'
     'Wu.InstallTimeoutHint'   = 'The installation continues in the Windows service: check in Settings.'
@@ -157,6 +176,8 @@
     'Defender.UpdatedFmt'     = 'Definitions updated: {0} -> {1}'
     'Defender.ReportCheckOnlyFmt' = '{0} (untouched)'
     'Defender.ReportAlreadyFmt'   = '{0} (already up to date)'
+    'Defender.WhatIf'        = 'WhatIf mode active: not downloading definitions.'
+    'Defender.ReportWhatIfFmt' = '{0} (WhatIf)'
 
     # Summary
     'Summary.RebootNeeded'    = '>> REBOOT REQUIRED to complete the updates.'
@@ -196,4 +217,71 @@
     'SelfTest.JobMsg1'        = 'status line sent by the child process'
     'SelfTest.JobMsg2'        = 'the job has finished'
     'SelfTest.JobMsg3'        = 'this job lasts 60 seconds on purpose and must be stopped'
+    'SelfTest.Check.Console'  = 'Console and window'
+    'SelfTest.Check.Heartbeat' = 'Job heartbeat'
+    'SelfTest.Check.Limit'    = 'Job time limit'
+    'SelfTest.Check.Encoding' = 'Job output encoding'
+
+    # Language override
+    'Language.FallbackFmt'    = 'Language "{0}" not available: falling back to en-US.'
+
+    # Configuration file
+    'Config.SavedFmt'         = 'Configuration saved to {0}'
+    'Config.ClearedFmt'       = 'Configuration removed: {0}'
+    'Config.WhatIfClearFmt'   = 'WhatIf: would delete {0}.'
+    'Config.UnknownKeysFmt'   = 'Unknown configuration keys: {0}. Allowed keys: {1}'
+    'Config.InvalidJsonFmt'   = 'Configuration file is not valid JSON: {0}'
+    'Config.PathFmt'          = 'Config file: {0}'
+
+    # Reports
+    'Report.WrittenFmt'       = 'Report written: {0}'
+    'Report.BadExtensionFmt'  = 'Unknown report extension "{0}": use .json or .html.'
+
+    # Scheduled task
+    'Task.RegisteredFmt'      = 'Scheduled task "{0}" registered to run at {1}.'
+    'Task.UnregisteredFmt'    = 'Scheduled task "{0}" removed.'
+    'Task.NotFoundFmt'        = 'Scheduled task "{0}" not found.'
+    'Task.WhatIfRegisterFmt'  = 'WhatIf: would register scheduled task "{0}" with action: {1}'
+    'Task.WhatIfUnregisterFmt' = 'WhatIf: would remove scheduled task "{0}".'
+
+    # Desktop shortcut
+    'Shortcut.CreatedFmt'     = 'Shortcut created: {0}'
+    'Shortcut.WhatIfFmt'      = 'WhatIf: would create shortcut "{0}" -> {1} {2}'
+
+    # Run history
+    'History.NoneFmt'         = 'No reports found in {0}.'
+    'History.FoundFmt'        = 'Found {0} run(s).'
+
+    # HTML report labels
+    'Html.Title'              = 'WinUpdateAll report'
+    'Html.Run'                = 'Run'
+    'Html.Outcome'            = 'Outcome'
+    'Html.Started'            = 'Started'
+    'Html.Ended'              = 'Ended'
+    'Html.Machine'            = 'Machine'
+    'Html.PowerShell'         = 'PowerShell'
+    'Html.Log'                = 'Log'
+    'Html.ReportFile'         = 'Report'
+    'Html.Phases'             = 'Phases'
+    'Html.Phase'              = 'Phase'
+    'Html.Status'             = 'Status'
+    'Html.WingetPackages'     = 'Winget packages'
+    'Html.Id'                 = 'Id'
+    'Html.Name'               = 'Name'
+    'Html.From'               = 'From'
+    'Html.To'                 = 'To'
+    'Html.Result'             = 'Result'
+    'Html.WindowsUpdate'      = 'Windows Update'
+    'Html.UpdateTitle'        = 'Title'
+    'Html.KB'                 = 'KB'
+    'Html.Kind'               = 'Kind'
+    'Html.ResultCode'         = 'ResultCode'
+    'Html.HResult'            = 'HResult'
+    'Html.Defender'           = 'Defender'
+    'Html.Before'             = 'Before'
+    'Html.After'              = 'After'
+    'Html.Reboot'             = 'Reboot'
+    'Html.Required'           = 'Required'
+    'Html.Blocking'           = 'Blocking'
+    'Html.Advisory'           = 'Advisory'
 }

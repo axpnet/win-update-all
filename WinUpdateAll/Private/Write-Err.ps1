@@ -1,4 +1,4 @@
 function Write-Err {
     param([Parameter(Mandatory)][string]$Text)
-    Write-Host "  [X]  $Text" -ForegroundColor Red
+    Write-Ui -Text "  [X]  $Text" -Color Red
 }

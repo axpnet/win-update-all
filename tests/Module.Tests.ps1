@@ -9,9 +9,15 @@ Describe 'WinUpdateAll module' {
             Should -Not -Throw
     }
 
-    It 'exports exactly the public command' {
-        $exported = @(Get-Command -Module WinUpdateAll -ErrorAction Stop | ForEach-Object Name)
-        $exported | Should -Be @('Invoke-WinUpdateAll')
+    It 'exports the public commands' {
+        $exported = @(Get-Command -Module WinUpdateAll -ErrorAction Stop | ForEach-Object Name | Sort-Object)
+        $expected = @(
+            'Get-WinUpdateAllConfig', 'Get-WinUpdateAllHistory', 'Get-WinUpdateAllStatus',
+            'Invoke-WinUpdateAll', 'New-WinUpdateAllShortcut',
+            'Register-WinUpdateAllTask', 'Set-WinUpdateAllConfig',
+            'Test-WinUpdateAll', 'Unregister-WinUpdateAllTask'
+        )
+        $exported | Should -Be $expected
     }
 
     It 'has the expected switches on the public command' {
@@ -19,8 +25,14 @@ Describe 'WinUpdateAll module' {
         $switches = @($cmd.Parameters.Keys | Where-Object { $cmd.Parameters[$_].ParameterType -eq [switch] })
         foreach ($expected in @('Auto', 'CheckOnly', 'IncludeFeatureUpdates', 'SkipDrivers',
                                'IgnorePendingReboot', 'SkipWinget', 'SkipStore',
-                               'SkipWindowsUpdate', 'SkipDefender', 'SelfTest')) {
+                               'SkipWindowsUpdate', 'SkipDefender', 'SelfTest', 'Quiet')) {
             $switches | Should -Contain $expected
         }
+    }
+
+    It 'supports WhatIf and Confirm on Invoke-WinUpdateAll' {
+        $cmd = Get-Command Invoke-WinUpdateAll
+        $cmd.Parameters.Keys | Should -Contain 'WhatIf'
+        $cmd.Parameters.Keys | Should -Contain 'Confirm'
     }
 }

@@ -16,9 +16,11 @@ function Invoke-Watched {
         [Parameter(Mandatory = $true)][string]$Label,
         [Parameter(Mandatory = $true)][scriptblock]$Work,
         [object[]]$ArgumentList = @(),
-        [double]$LimitMinutes = 0   # fractional, so -SelfTest can exercise the timeout in seconds
+        [double]$LimitMinutes = 0,  # fractional, so -SelfTest can exercise the timeout in seconds
+        [double]$HeartbeatSeconds = 15
     )
     $results  = New-Object System.Collections.ArrayList
+    $status   = New-Object System.Collections.ArrayList
     $timedOut = $false
     $failure  = $null
     # The job is a new process and does not inherit the encoding set at the top
@@ -32,14 +34,16 @@ function Invoke-Watched {
                         -ArgumentList $ArgumentList -ErrorAction Stop
     }
     catch {
-        return [pscustomobject]@{ Output = @(); TimedOut = $false; Error = $_.Exception.Message; Seconds = 0 }
+        return [pscustomobject]@{ Output = @(); Status = @(); TimedOut = $false; Error = $_.Exception.Message; Seconds = 0 }
     }
     $sw   = [Diagnostics.Stopwatch]::StartNew()
-    $next = 15
+    $next = $HeartbeatSeconds
     while ($true) {
         foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
             if (($item -is [string]) -and $item.StartsWith('::')) {
-                Write-Host ('       ' + $item.Substring(2)) -ForegroundColor DarkGray
+                $line = $item.Substring(2)
+                Write-Info ("       " + $line)
+                [void]$status.Add($line)
             }
             elseif ($null -ne $item) {
                 [void]$results.Add($item)
@@ -47,7 +51,7 @@ function Invoke-Watched {
         }
         if ($job.State -ne 'Running') { break }
         if ($sw.Elapsed.TotalSeconds -ge $next) {
-            Write-Host ($script:Strings['Job.Heartbeat'] -f $Label, $sw.Elapsed) -ForegroundColor DarkGray
+            Write-Info ("       " + ($script:Strings['Job.Heartbeat'] -f $Label, $sw.Elapsed))
             # dense at first, then sparse: a long install must not fill the
             # window and the log with heartbeats
             $next += if ($sw.Elapsed.TotalMinutes -lt 2) { 15 } else { 60 }
@@ -62,7 +66,9 @@ function Invoke-Watched {
     else {
         foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
             if (($item -is [string]) -and $item.StartsWith('::')) {
-                Write-Host ('       ' + $item.Substring(2)) -ForegroundColor DarkGray
+                $line = $item.Substring(2)
+                Write-Info ("       " + $line)
+                [void]$status.Add($line)
             }
             elseif ($null -ne $item) {
                 [void]$results.Add($item)
@@ -80,6 +86,7 @@ function Invoke-Watched {
     Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
     return [pscustomobject]@{
         Output   = $results.ToArray()
+        Status   = $status.ToArray()
         TimedOut = $timedOut
         Error    = $failure
         Seconds  = [math]::Round($sw.Elapsed.TotalSeconds, 1)

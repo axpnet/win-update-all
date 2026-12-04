@@ -4,9 +4,13 @@
     'Ui.Banner'               = 'AGGIORNAMENTO COMPLETO DI WINDOWS'
     'Ui.ModeCheckOnly'        = 'Modalità: solo verifica'
     'Ui.ModeAuto'             = 'Modalità: automatica (nessuna conferma)'
+    'Ui.ModeWhatIf'          = 'Modalità: WhatIf (non verrà installato nulla)'
+    'Ui.ModeQuiet'          = 'Modalità: quiet (riepilogo in console, dettagli nel log)'
     'Ui.LogLine'              = 'Log: {0}'
     'Ui.PressEnter'           = 'Premi INVIO per chiudere'
     'Ui.TranscriptMissing'    = '(trascrizione non disponibile)'
+    'Ui.NoLogFile'            = '(nessun file di log)'
+    'Ui.QuietDetailHeader'    = '--- dettaglio esecuzione (output console soppresso da -Quiet) ---'
     'Ui.NotEvaluated'         = 'non valutato'
     'Ui.WtSkipped'            = 'Windows Terminal rilevato (WT_SESSION): ridimensionamento saltato per scelta'
     'Ui.ClassicReport'        = 'console classica: limite {0}x{1} (fisico {2}x{3}), finestra {4}x{5} -> {6}x{7}, buffer {8}x{9} -> {10}x{11}; {12}'
@@ -30,6 +34,7 @@
 
     # Confirm-Action
     'Confirm.CheckOnly'       = 'Modalità -CheckOnly attiva: non installo nulla.'
+    'Confirm.WhatIf'          = 'Modalità WhatIf attiva: non installo nulla.'
 
     # Pending reboot
     'Reboot.Blocking.Warn'    = 'Ci sono aggiornamenti già installati che aspettano il riavvio: {0}.'
@@ -75,9 +80,19 @@
     'Winget.CauseHeader'      = 'Due cause possibili, le righe di winget qui sopra dicono quale:'
     'Winget.Cause1'           = '1) l''app chiede il riavvio e dichiara la vecchia versione finché non riparte;'
     'Winget.Cause2'           = '2) la nuova versione usa una tecnologia di installazione diversa e winget'
-    'Winget.Cause3'           = '   non sovrascrive. Allora serve disinstallare la precedente:'
-    'Winget.Cause4'           = '   Da usare solo per app che non perdono dati o impostazioni.'
-    'Winget.UninstallHintFmt' = '   winget upgrade --id {0} --exact --uninstall-previous'
+    'Winget.Cause3'           = '   non riesce a sovrascrivere. Per ogni app qui sopra, esegui:'
+    'Winget.UninstallCmdFmt'  = '   winget uninstall --id {0} --exact'
+    'Winget.InstallCmdFmt'    = '   winget install --id {0} --exact'
+    'Winget.GenericLead'      = '   Forma generica: sostituisci <id> con l''id del pacchetto.'
+    'Winget.GenericUninstall' = '   winget uninstall --id <id> --exact'
+    'Winget.GenericInstall'   = '   winget install --id <id> --exact'
+    'Winget.WarnBackup'       = '   Prima fai backup dei dati dell''app: alcune disinstallazioni cancellano anche %APPDATA%\<app>.'
+    'Winget.WarnWait'         = '   Aspetta che la vecchia cartella di installazione sparisca prima di installare (le disinstallazioni NSIS possono finire in background).'
+    'Winget.WarnUac'          = '   Se l''installazione sembra bloccata, controlla se c''è un prompt UAC nascosto nella barra delle applicazioni.'
+    'Winget.NoUninstallPrevious' = '   NON usare la modalità uninstall-previous di winget: viene rifiutata con lo stesso errore.'
+    'Winget.ExcludedFmt'      = '{0} pacchetto/i escluso/i (-Exclude o configurazione).'
+    'Winget.WhatIfStep'       = 'WhatIf: i {0} aggiornamento/i elencati sopra verrebbero installati; non è cambiato nulla.'
+    'Winget.ReportWhatIfFmt'  = '{0} verrebbero aggiornati (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} aggiornati'
     'Winget.ReportSkippedFmt' = '{0} disponibili (saltati)'
 
@@ -91,6 +106,9 @@
     'Store.FailedReport'      = 'non riuscita'
     'Store.Started'           = 'Scansione avviata: lo Store scarica e installa in background.'
     'Store.StartedReport'     = 'scansione avviata'
+    'Store.WhatIf'            = 'Modalità WhatIf attiva: non avvio la scansione dello Store.'
+    'Store.WhatIfHint'        = 'Lo Store non espone un elenco consultabile: la scansione installa direttamente.'
+    'Store.ReportWhatIf'      = 'scansione che sarebbe partita (WhatIf)'
 
     # Windows Update phase
     'Wu.Skipped'              = 'Saltato su richiesta (-SkipWindowsUpdate).'
@@ -114,6 +132,7 @@
     'Wu.NothingSelected'      = 'Niente da installare con le opzioni correnti.'
     'Wu.FoundNoneSelectedFmt' = '{0} trovati, 0 selezionati'
     'Wu.AvailableSkippedFmt'  = '{0} disponibili (saltati)'
+    'Wu.WhatIfReportFmt'      = '{0} verrebbero installati (WhatIf)'
     'Wu.ConfirmFmt'           = 'Scarico e installo {0} aggiornamenti?'
     'Wu.InstallTimeoutFmt'    = 'Windows Update non ha concluso entro {0} minuti: ho chiuso il client.'
     'Wu.InstallTimeoutHint'   = 'L''installazione prosegue nel servizio di Windows: controlla in Impostazioni.'
@@ -157,6 +176,8 @@
     'Defender.UpdatedFmt'     = 'Definizioni aggiornate: {0} -> {1}'
     'Defender.ReportCheckOnlyFmt' = '{0} (non toccato)'
     'Defender.ReportAlreadyFmt'   = '{0} (già aggiornate)'
+    'Defender.WhatIf'        = 'Modalità WhatIf attiva: non scarico le definizioni.'
+    'Defender.ReportWhatIfFmt' = '{0} (WhatIf)'
 
     # Summary
     'Summary.RebootNeeded'    = '>> RIAVVIO NECESSARIO per completare gli aggiornamenti.'
@@ -196,4 +217,71 @@
     'SelfTest.JobMsg1'        = 'riga di stato inviata dal processo figlio'
     'SelfTest.JobMsg2'        = 'il job ha finito'
     'SelfTest.JobMsg3'        = 'questo job dura 60 secondi di proposito e deve essere interrotto'
+    'SelfTest.Check.Console'  = 'Console e finestra'
+    'SelfTest.Check.Heartbeat' = 'Battito del job'
+    'SelfTest.Check.Limit'    = 'Limite di tempo del job'
+    'SelfTest.Check.Encoding' = 'Codifica output del job'
+
+    # Language override
+    'Language.FallbackFmt'    = 'Lingua "{0}" non disponibile: uso en-US.'
+
+    # Configuration file
+    'Config.SavedFmt'         = 'Configurazione salvata in {0}'
+    'Config.ClearedFmt'       = 'Configurazione rimossa: {0}'
+    'Config.WhatIfClearFmt'   = 'WhatIf: eliminerei {0}.'
+    'Config.UnknownKeysFmt'   = 'Chiavi di configurazione sconosciute: {0}. Chiavi ammesse: {1}'
+    'Config.InvalidJsonFmt'   = 'Il file di configurazione non è JSON valido: {0}'
+    'Config.PathFmt'          = 'File di configurazione: {0}'
+
+    # Reports
+    'Report.WrittenFmt'       = 'Report scritto: {0}'
+    'Report.BadExtensionFmt'  = 'Estensione del report sconosciuta "{0}": usa .json o .html.'
+
+    # Scheduled task
+    'Task.RegisteredFmt'      = 'Attività pianificata "{0}" registrata per l''esecuzione alle {1}.'
+    'Task.UnregisteredFmt'    = 'Attività pianificata "{0}" rimossa.'
+    'Task.NotFoundFmt'        = 'Attività pianificata "{0}" non trovata.'
+    'Task.WhatIfRegisterFmt'  = 'WhatIf: registrerei l''attività pianificata "{0}" con azione: {1}'
+    'Task.WhatIfUnregisterFmt' = 'WhatIf: rimuoverei l''attività pianificata "{0}".'
+
+    # Desktop shortcut
+    'Shortcut.CreatedFmt'     = 'Collegamento creato: {0}'
+    'Shortcut.WhatIfFmt'      = 'WhatIf: creerei il collegamento "{0}" -> {1} {2}'
+
+    # Run history
+    'History.NoneFmt'         = 'Nessun report trovato in {0}.'
+    'History.FoundFmt'        = 'Trovate {0} esecuzioni.'
+
+    # HTML report labels
+    'Html.Title'              = 'Report WinUpdateAll'
+    'Html.Run'                = 'Esecuzione'
+    'Html.Outcome'            = 'Esito'
+    'Html.Started'            = 'Inizio'
+    'Html.Ended'              = 'Fine'
+    'Html.Machine'            = 'Computer'
+    'Html.PowerShell'         = 'PowerShell'
+    'Html.Log'                = 'Log'
+    'Html.ReportFile'         = 'Report'
+    'Html.Phases'             = 'Fasi'
+    'Html.Phase'              = 'Fase'
+    'Html.Status'             = 'Stato'
+    'Html.WingetPackages'     = 'Pacchetti winget'
+    'Html.Id'                 = 'Id'
+    'Html.Name'               = 'Nome'
+    'Html.From'               = 'Da'
+    'Html.To'                 = 'A'
+    'Html.Result'             = 'Risultato'
+    'Html.WindowsUpdate'      = 'Windows Update'
+    'Html.UpdateTitle'        = 'Titolo'
+    'Html.KB'                 = 'KB'
+    'Html.Kind'               = 'Tipo'
+    'Html.ResultCode'         = 'Codice risultato'
+    'Html.HResult'            = 'HResult'
+    'Html.Defender'           = 'Defender'
+    'Html.Before'             = 'Prima'
+    'Html.After'              = 'Dopo'
+    'Html.Reboot'             = 'Riavvio'
+    'Html.Required'           = 'Richiesto'
+    'Html.Blocking'           = 'Bloccante'
+    'Html.Advisory'           = 'Consigliato'
 }

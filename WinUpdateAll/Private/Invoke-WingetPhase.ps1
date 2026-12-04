@@ -1,20 +1,30 @@
 function Invoke-WingetPhase {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '')]
     [CmdletBinding()]
     param(
         [switch]$CheckOnly,
         [switch]$Auto,
-        [switch]$SkipWinget
+        [switch]$SkipWinget,
+        [switch]$WhatIf,
+        [string[]]$Exclude = @()
     )
     Write-Section $script:Strings['Section.Winget']
+    $pkgResults = New-Object System.Collections.ArrayList
     if ($SkipWinget) {
         Write-Warn $script:Strings['Winget.Skipped']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.Skipped']
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'skipped'; Packages = @() }
         return
     }
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
         Write-Err $script:Strings['Winget.Missing']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Winget.Missing']
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'failed'; Packages = @() }
+        $script:RunFailed = $true
         return
+    }
+    if ($Exclude.Count) {
+        Write-Step ($script:Strings['Winget.ExcludedFmt'] -f $Exclude.Count)
     }
 
     Write-Step $script:Strings['Winget.UpdateSources']
@@ -24,25 +34,46 @@ function Invoke-WingetPhase {
     }
 
     Write-Step $script:Strings['Winget.Searching']
-    $scan   = Get-WingetUpgradable -Source 'winget'
+    $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude
     $before = @($scan.Rows)
 
-    Write-Host ''
+    Write-Info ''
     $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
-                  ForEach-Object { Write-Host "   $_" }
-    Write-Host ''
+                  ForEach-Object { Write-Info "   $_" }
+    Write-Info ''
 
     if ($before.Count -eq 0) {
         Write-Ok $script:Strings['Winget.None']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.UpToDate']
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Packages = @() }
         return
     }
 
-    Write-Host ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -ForegroundColor White
+    Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White
+
+    if ($WhatIf -and -not $CheckOnly) {
+        Write-Step ($script:Strings['Winget.WhatIfStep'] -f $before.Count)
+        foreach ($p in $before) {
+            [void]$pkgResults.Add([pscustomobject]@{
+                Id = $p.Id; Name = $p.Name; From = $p.From; To = $p.To; Result = 'would-update' })
+        }
+        $script:Report[$script:Strings['Report.AppWinget']] =
+            $script:Strings['Winget.ReportWhatIfFmt'] -f $before.Count
+        $script:PhaseData['Winget'] = [pscustomobject]@{
+            Status = 'what-if'; Packages = @($pkgResults.ToArray()) }
+        return
+    }
+
     if (-not (Confirm-Action -Question $script:Strings['Winget.Confirm'] `
-                             -CheckOnly:$CheckOnly -Auto:$Auto)) {
+                             -CheckOnly:$CheckOnly -Auto:$Auto -WhatIf:$WhatIf)) {
         $script:Report[$script:Strings['Report.AppWinget']] =
             $script:Strings['Winget.ReportSkippedFmt'] -f $before.Count
+        foreach ($p in $before) {
+            [void]$pkgResults.Add([pscustomobject]@{
+                Id = $p.Id; Name = $p.Name; From = $p.From; To = $p.To; Result = 'skipped' })
+        }
+        $script:PhaseData['Winget'] = [pscustomobject]@{
+            Status = 'skipped'; Packages = @($pkgResults.ToArray()) }
         return
     }
 
@@ -56,34 +87,55 @@ function Invoke-WingetPhase {
     }
     if ($run.TimedOut) {
         Write-Err $script:Strings['Winget.Timeout']
+        $script:RunAborted = $true
     }
 
     # The outcome reported by winget is not reliable: an installer closed by
     # hand counts as failed even if it finished the job, and the messages are
     # localized. Re-verify what is actually left behind instead.
-    Write-Host ''
+    Write-Info ''
     Write-Step $script:Strings['Winget.Recheck']
-    $stillIds = @((Get-WingetUpgradable -Source 'winget').Rows.Id)
+    $stillIds = @((Get-WingetUpgradable -Source 'winget' -Exclude $Exclude).Rows.Id)
     $left     = @($before | Where-Object { $stillIds -contains $_.Id })
     $doneN    = $before.Count - $left.Count
 
     Write-Ok ($script:Strings['Winget.UpdatedFmt'] -f $doneN, $before.Count)
+    foreach ($p in $before) {
+        [void]$pkgResults.Add([pscustomobject]@{
+            Id = $p.Id; Name = $p.Name; From = $p.From; To = $p.To
+            Result = $(if ($left | Where-Object { $_.Id -eq $p.Id }) { 'left-behind' } else { 'updated' }) })
+    }
     if ($left.Count) {
         Write-Warn ($script:Strings['Winget.LeftFmt'] -f $left.Count)
         $left | ForEach-Object {
-            Write-Host ($script:Strings['Winget.LeftItemFmt'] -f $_.Name, $_.Id) -ForegroundColor Yellow
+            Write-Info ($script:Strings['Winget.LeftItemFmt'] -f $_.Name, $_.Id) -Color Yellow
         }
-        # No invented diagnosis. There are two causes and winget, in the lines
-        # printed above, already says which: read those.
-        Write-Host $script:Strings['Winget.CauseHeader'] -ForegroundColor DarkGray
-        Write-Host $script:Strings['Winget.Cause1'] -ForegroundColor DarkGray
-        Write-Host $script:Strings['Winget.Cause2'] -ForegroundColor DarkGray
-        Write-Host $script:Strings['Winget.Cause3'] -ForegroundColor DarkGray
-        $left | ForEach-Object {
-            Write-Host ($script:Strings['Winget.UninstallHintFmt'] -f $_.Id) -ForegroundColor DarkGray
+        # Two possible causes; winget's own status lines say which. When it
+        # declares the installation-technology mismatch, only uninstall +
+        # install gets through: --uninstall-previous is refused with the same
+        # block, measured in the field.
+        Write-Info $script:Strings['Winget.CauseHeader']
+        Write-Info $script:Strings['Winget.Cause1']
+        Write-Info $script:Strings['Winget.Cause2']
+        if (Test-WingetTechMismatch -Status $run.Status) {
+            Write-Info $script:Strings['Winget.Cause3']
+            $left | ForEach-Object {
+                Write-Info ($script:Strings['Winget.UninstallCmdFmt'] -f $_.Id)
+                Write-Info ($script:Strings['Winget.InstallCmdFmt']   -f $_.Id)
+            }
+            Write-Info $script:Strings['Winget.WarnBackup']
+            Write-Info $script:Strings['Winget.WarnWait']
+            Write-Info $script:Strings['Winget.WarnUac']
+            Write-Info $script:Strings['Winget.NoUninstallPrevious']
         }
-        Write-Host $script:Strings['Winget.Cause4'] -ForegroundColor DarkGray
+        else {
+            Write-Info $script:Strings['Winget.GenericLead']
+            Write-Info $script:Strings['Winget.GenericUninstall']
+            Write-Info $script:Strings['Winget.GenericInstall']
+        }
     }
     $script:Report[$script:Strings['Report.AppWinget']] =
         $script:Strings['Winget.ReportUpdatedFmt'] -f $doneN, $before.Count
+    $script:PhaseData['Winget'] = [pscustomobject]@{
+        Status = 'done'; Packages = @($pkgResults.ToArray()) }
 }

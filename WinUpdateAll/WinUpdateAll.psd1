@@ -1,4 +1,4 @@
-@{
+﻿@{
     RootModule           = 'WinUpdateAll.psm1'
     ModuleVersion        = '0.1.0'
     GUID                 = '7f3a9c21-4d58-4e6b-9a01-2c8f5d6e7b90'
@@ -6,7 +6,18 @@
     Description          = 'Updates Windows apps (winget), Microsoft Store apps, Windows Update and Microsoft Defender definitions.'
     PowerShellVersion    = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
-    FunctionsToExport    = 'Invoke-WinUpdateAll'
+    FunctionsToExport    = @(
+        'Invoke-WinUpdateAll',
+        'Get-WinUpdateAllConfig',
+        'Set-WinUpdateAllConfig',
+        'Get-WinUpdateAllStatus',
+        'Test-WinUpdateAll',
+        'Register-WinUpdateAllTask',
+        'Unregister-WinUpdateAllTask',
+        'New-WinUpdateAllShortcut',
+        'Get-WinUpdateAllHistory'
+    )
+    FormatsToProcess      = @('WinUpdateAll.Status.Format.ps1xml')
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()

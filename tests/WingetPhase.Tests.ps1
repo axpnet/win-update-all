@@ -1,0 +1,153 @@
+BeforeAll {
+    Import-Module (Join-Path $PSScriptRoot '..\WinUpdateAll\WinUpdateAll.psd1') -Force
+}
+
+Describe 'Test-WingetTechMismatch' {
+
+    It 'matches the English phrase' {
+        InModuleScope WinUpdateAll {
+            Test-WingetTechMismatch -Status @('The package uses a different install technology') | Should -BeTrue
+        }
+    }
+
+    It 'matches the Italian phrase' {
+        InModuleScope WinUpdateAll {
+            Test-WingetTechMismatch -Status @('Il pacchetto usa una tecnologia di installazione diversa') | Should -BeTrue
+        }
+    }
+
+    It 'matches the German phrase' {
+        InModuleScope WinUpdateAll {
+            Test-WingetTechMismatch -Status @('Das Paket verwendet eine unterschiedliche Installationstechnologie') | Should -BeTrue
+        }
+    }
+
+    It 'matches the French phrase' {
+        InModuleScope WinUpdateAll {
+            Test-WingetTechMismatch -Status @("Le package utilise une technologie d'installation differente") | Should -BeTrue
+        }
+    }
+
+    It 'does not match unrelated text' {
+        InModuleScope WinUpdateAll {
+            Test-WingetTechMismatch -Status @('Package not found') | Should -BeFalse
+            Test-WingetTechMismatch -Status @('') | Should -BeFalse
+            Test-WingetTechMismatch -Status @() | Should -BeFalse
+        }
+    }
+}
+
+Describe 'Invoke-WingetPhase leftover reporting' {
+
+    BeforeEach {
+        InModuleScope WinUpdateAll {
+            $script:Quiet          = $true
+            $script:QuietBuffer    = New-Object System.Collections.ArrayList
+            $script:PhaseData      = [ordered]@{}
+            $script:Report         = [ordered]@{}
+            $script:RunFailed      = $false
+            $script:RunAborted     = $false
+            $script:UpgradeJobRan  = $false
+        }
+    }
+
+    AfterEach {
+        InModuleScope WinUpdateAll {
+            $script:Quiet       = $false
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            $script:PhaseData   = $null
+            $script:Report      = $null
+            $script:UpgradeJobRan = $null
+        }
+    }
+
+    It 'prints real uninstall/install commands with ids when tech mismatch is declared' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes)
+                $null = $Work, $ArgumentList, $LimitMinutes
+                if ($Label -eq 'winget upgrade') {
+                    $script:UpgradeJobRan = $true
+                    [pscustomobject]@{
+                        Output = @(); Status = @("Package 'Vendor.App' uses a different install technology")
+                        TimedOut = $false; Error = $null; Seconds = 1 }
+                } else {
+                    [pscustomobject]@{
+                        Output = @('ok'); Status = @(); TimedOut = $false; Error = $null; Seconds = 0 }
+                }
+            }
+            Mock Get-WingetUpgradable {
+                param($Source, $Exclude)
+                $null = $Source, $Exclude
+                [pscustomobject]@{
+                    Lines = @('header', 'sep')
+                    Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
+                }
+            }
+
+            Invoke-WingetPhase -Auto
+
+            $text = ($script:QuietBuffer -join "`n")
+            $text | Should -Match 'winget uninstall --id Vendor\.App --exact'
+            $text | Should -Match 'winget install --id Vendor\.App --exact'
+            $text | Should -Not -Match '--uninstall-previous'
+            @($script:PhaseData['Winget'].Packages | Where-Object Result -eq 'left-behind').Count | Should -Be 1
+        }
+    }
+
+    It 'prints only the generic <id> placeholder when tech mismatch is not declared' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes)
+                $null = $Label, $Work, $ArgumentList, $LimitMinutes
+                [pscustomobject]@{
+                    Output = @(); Status = @('Some other status line')
+                    TimedOut = $false; Error = $null; Seconds = 1 }
+            }
+            Mock Get-WingetUpgradable {
+                param($Source, $Exclude)
+                $null = $Source, $Exclude
+                [pscustomobject]@{
+                    Lines = @('header', 'sep')
+                    Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
+                }
+            }
+
+            Invoke-WingetPhase -Auto
+
+            $text = ($script:QuietBuffer -join "`n")
+            $text | Should -Not -Match 'winget (un)?install --id Vendor\.App'
+            $text | Should -Match 'winget uninstall --id <id> --exact'
+            $text | Should -Match 'winget install --id <id> --exact'
+            $text | Should -Not -Match '--uninstall-previous'
+        }
+    }
+
+    It 'records would-update results under WhatIf without running the upgrade job' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes)
+                $null = $Work, $ArgumentList, $LimitMinutes
+                if ($Label -eq 'winget upgrade') { $script:UpgradeJobRan = $true }
+                [pscustomobject]@{
+                    Output = @('ok'); Status = @(); TimedOut = $false; Error = $null; Seconds = 0 }
+            }
+            Mock Get-WingetUpgradable {
+                param($Source, $Exclude)
+                $null = $Source, $Exclude
+                [pscustomobject]@{
+                    Lines = @('header', 'sep')
+                    Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
+                }
+            }
+
+            Invoke-WingetPhase -WhatIf
+
+            @($script:PhaseData['Winget'].Packages | Where-Object Result -eq 'would-update').Count | Should -Be 1
+            $script:UpgradeJobRan | Should -BeFalse
+        }
+    }
+}
