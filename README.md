@@ -234,8 +234,8 @@ unknown key, `Invoke-WinUpdateAll` warns and runs with the defaults, while
 
 `Register-WinUpdateAllTask` creates a task that runs
 `Invoke-WinUpdateAll -Auto -Quiet -ReportPath <file>` with Windows PowerShell
-5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`). Run it from an
-elevated window.
+5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`). Registering and
+removing the task need an elevated window; `-WhatIf` previews work without.
 
 ```powershell
 Register-WinUpdateAllTask -At '03:00' -Daily -WhatIf     # preview
@@ -291,10 +291,13 @@ Get-WinUpdateAllHistory -Last 30 -Path 'D:\reports'
 ## Running from a script or Task Scheduler
 
 `WinUpdateAll.ps1` runs the module and turns the outcome into a process exit
-code. It ships inside the module folder and at the root of the repository.
+code. It takes the same parameters as `Invoke-WinUpdateAll`. In an installed
+copy it is `Scripts\WinUpdateAll.ps1` inside the module folder; in a clone of
+the repository, `WinUpdateAll.ps1` at the root does the same.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinUpdateAll.ps1 -Auto -Quiet
+$script = Join-Path (Get-Module WinUpdateAll -ListAvailable)[0].ModuleBase 'Scripts\WinUpdateAll.ps1'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Auto -Quiet
 ```
 
 | Code | Meaning |

@@ -31,7 +31,7 @@ WinUpdateAll.
   from the transcript.
 - Watched jobs print status lines and a heartbeat about every 15 seconds for
   the first two minutes, then about every minute. See
-  [README.md](README.md#run-limits-and-heartbeats) for the operation limits.
+  [README.md](README.md#time-limits-and-heartbeats) for the operation limits.
 - `-Quiet` keeps only the prompts and the summary on the console and moves
   detail to the log. When a prompt is shown, the list it asks about is shown
   too. Live heartbeats are not printed, so `-Quiet` suits unattended runs
