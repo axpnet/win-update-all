@@ -1,0 +1,95 @@
+function Register-WinUpdateAllTask {
+    <#
+    .SYNOPSIS
+        Registers a scheduled task that runs Invoke-WinUpdateAll unattended.
+
+    .DESCRIPTION
+        Creates a task running
+        'Invoke-WinUpdateAll -Auto -Quiet -ReportPath <report>' with the
+        highest privileges, only on AC power by default. Feature updates
+        are never enabled unless you pass -IncludeFeatureUpdates
+        explicitly.
+
+        Test the registration with -WhatIf first; nothing is created then.
+
+    .PARAMETER TaskName
+        Task name (default 'WinUpdateAll').
+
+    .PARAMETER At
+        When to run: a one-time date/time, or with -Daily the time of day
+        to repeat every day.
+
+    .PARAMETER Daily
+        Repeat daily at the time given by -At instead of once.
+
+    .PARAMETER ReportPath
+        Where the JSON/HTML report goes. Default:
+        %LOCALAPPDATA%\WinUpdateAll\Reports\WinUpdateAll-report.json
+
+    .PARAMETER IncludeFeatureUpdates
+        Also install the Windows version upgrade. Off by default on
+        purpose: it takes tens of minutes.
+
+    .PARAMETER Force
+        Overwrite an existing task with the same name.
+
+    .PARAMETER Language
+        UI culture for the task's runs.
+
+    .EXAMPLE
+        Register-WinUpdateAllTask -At '2026-12-07 03:00' -WhatIf
+        Shows what would be registered.
+
+    .EXAMPLE
+        Register-WinUpdateAllTask -TaskName 'WinUpdateAll Nightly' -At '03:00' -Daily
+        Runs every night at 03:00.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param(
+        [string]$TaskName = 'WinUpdateAll',
+        [Parameter(Mandatory)][datetime]$At,
+        [switch]$Daily,
+        [string]$ReportPath,
+        [switch]$IncludeFeatureUpdates,
+        [switch]$Force,
+        [string]$Language
+    )
+    Set-WinUpdateAllCulture -Culture $Language
+
+    if (-not $ReportPath) {
+        $ReportPath = Join-Path $env:LOCALAPPDATA 'WinUpdateAll\Reports\WinUpdateAll-report.json'
+    }
+
+    $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+                 "Import-Module -Name '$($psd1 -replace "'", "''")'; " +
+                 "Invoke-WinUpdateAll -Auto -Quiet -ReportPath '$($ReportPath -replace "'", "''")'" +
+                 $(if ($IncludeFeatureUpdates) { ' -IncludeFeatureUpdates' } else { '' }))
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ($argList -join ' ')
+
+    if ($Daily) {
+        $trigger = New-ScheduledTaskTrigger -Daily -At $At.TimeOfDay
+    }
+    else {
+        $trigger = New-ScheduledTaskTrigger -Once -At $At
+    }
+
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries:$false
+    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
+                -LogonType Interactive -RunLevel Highest
+
+    $actionLine = "powershell.exe " + ($action.Arguments)
+    if ($WhatIfPreference.IsPresent) {
+        Write-Info ($script:Strings['Task.WhatIfRegisterFmt'] -f $TaskName, $actionLine)
+        return
+    }
+
+    $reportDir = Split-Path -Parent $ReportPath
+    if (-not (Test-Path -LiteralPath $reportDir)) {
+        $null = New-Item -ItemType Directory -Path $reportDir -Force
+    }
+
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+        -Settings $settings -Principal $principal -Force:$Force -ErrorAction Stop | Out-Null
+    Write-Info ($script:Strings['Task.RegisteredFmt'] -f $TaskName, $At)
+}

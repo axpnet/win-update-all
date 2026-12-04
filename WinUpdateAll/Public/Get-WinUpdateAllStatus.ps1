@@ -1,0 +1,127 @@
+function Get-WinUpdateAllStatus {
+    <#
+    .SYNOPSIS
+        Read-only snapshot of everything WinUpdateAll cares about.
+
+    .DESCRIPTION
+        Collects, without installing or changing anything: pending-reboot
+        state (blocking and advisory, with reasons), the Windows Update
+        service state, the last successful Windows Update install date,
+        the Defender signature version and its age, the winget version,
+        free space on the system drive and whether a Windows Update
+        install is already running.
+
+        Returns one object; it is also formatted as a table on the console.
+
+    .PARAMETER Language
+        UI culture override (for example 'it-IT', 'de-DE'). Falls back to
+        en-US when unknown.
+
+    .EXAMPLE
+        Get-WinUpdateAllStatus
+        Shows the current state of the machine.
+
+    .EXAMPLE
+        Get-WinUpdateAllStatus | Format-List
+        Full property view.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$Language
+    )
+    Set-WinUpdateAllCulture -Culture $Language
+
+    $reboot = Get-PendingRebootState
+
+    $wuService = 'unknown'
+    try {
+        $svc = Get-Service -Name 'wuauserv' -ErrorAction Stop
+        $wuService = [string]$svc.Status
+    }
+    catch { }
+
+    $lastWu = $null
+    try {
+        $s       = New-Object -ComObject Microsoft.Update.Session
+        $searcher = $s.CreateUpdateSearcher()
+        $count   = [int]$searcher.GetTotalHistoryCount()
+        $take    = [Math]::Min(50, $count)
+        if ($take -gt 0) {
+            $hist = $searcher.QueryHistory($count - $take, $take)
+            for ($i = $hist.Count - 1; $i -ge 0; $i--) {
+                $e = $hist.Item($i)
+                if ([int]$e.ResultCode -eq 2) {   # orcmSucceeded
+                    $lastWu = [datetime]$e.Date
+                    break
+                }
+            }
+        }
+    }
+    catch { }
+
+    $defender = $null
+    try {
+        $mp = Get-MpComputerStatus -ErrorAction Stop
+        $ageDays = $null
+        if ($mp.AntivirusSignatureLastUpdated) {
+            $ageDays = [math]::Round(((Get-Date) - $mp.AntivirusSignatureLastUpdated.ToLocalTime()).TotalDays, 1)
+        }
+        $defender = [pscustomobject]@{
+            SignatureVersion = [string]$mp.AntivirusSignatureVersion
+            LastUpdated      = $mp.AntivirusSignatureLastUpdated
+            AgeDays          = $ageDays
+        }
+    }
+    catch { }
+
+    $wingetVersion = 'not found'
+    try {
+        $v = & winget.exe --version 2>$null
+        if ($v) { $wingetVersion = ([string]($v | Select-Object -First 1)).Trim() }
+    }
+    catch { }
+
+    $disk = $null
+    try {
+        $sys = $env:SystemDrive
+        $ld  = Get-CimInstance -ClassName Win32_LogicalDisk `
+                 -Filter "DeviceID='$sys'" -ErrorAction Stop | Select-Object -First 1
+        if ($ld) {
+            $disk = [pscustomobject]@{
+                Drive      = $sys
+                FreeGB     = [math]::Round($ld.FreeSpace / 1GB, 1)
+                SizeGB     = [math]::Round($ld.Size / 1GB, 1)
+                FreePct    = [math]::Round(100.0 * $ld.FreeSpace / $ld.Size, 1)
+            }
+        }
+    }
+    catch { }
+
+    # A Windows Update install in progress shows up as TiWorker or a busy
+    # update engine; UsoClient is only the scan trigger, not counted.
+    $wuRunning = $false
+    try {
+        $procs = @(Get-Process -Name 'TiWorker','TrustedInstaller' -ErrorAction SilentlyContinue)
+        $wuRunning = ($procs.Count -gt 0)
+    }
+    catch { }
+
+    $result = [pscustomobject]@{
+        Type                     = 'WinUpdateAll.Status'
+        CheckedAt                = Get-Date
+        Machine                  = $env:COMPUTERNAME
+        PendingReboot            = [pscustomobject]@{
+            Required = (@($reboot.Blocking).Count -gt 0)
+            Blocking = @($reboot.Blocking)
+            Advisory = @($reboot.Advisory)
+        }
+        WindowsUpdateService     = $wuService
+        LastSuccessfulWuInstall  = $lastWu
+        Defender                 = $defender
+        WingetVersion            = $wingetVersion
+        SystemDrive              = $disk
+        WuInstallRunning         = $wuRunning
+    }
+    $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.Status')
+    return $result
+}
