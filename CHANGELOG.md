@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
 
 - `WinUpdateAll.RunResult` object returned by `Invoke-WinUpdateAll`:
@@ -54,6 +56,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pester tests for the winget tech-mismatch detection and leftover
   reporting, the config reader/writer, and string-table parity across
   all six cultures.
+- Structured winget scan backend: when the `Microsoft.WinGet.Client`
+  module is installed, upgradable packages are listed via
+  `Get-WinGetPackage` instead of parsing winget's localized text table;
+  missing module or failure falls back to the text parser. Selected with
+  `-WingetBackend` (`auto` default, `client`, `text`) or the
+  `wingetBackend` config key; the backend used is reported in the run
+  result (`WingetBackend`) and the log. The install itself still goes
+  through `winget.exe upgrade`.
+- Gallery-ready manifest: tags, license/project/release-notes URIs and
+  explicit export lists; `Test-ModuleManifest` is covered by Pester.
+- Tag-triggered release workflow (`v*.*.*`): analyzer + Pester on 5.1
+  and 7, tag/ModuleVersion check, optional Authenticode signing and
+  gallery publish gated on secrets (see `docs/RELEASING.md`).
 
 ### Changed
 
@@ -84,6 +99,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Get-WinUpdateAllStatus` ships a `.format.ps1xml` so the nested
   PendingReboot/Defender/SystemDrive objects render readably; the returned
   object is unchanged.
+- `Get-WinUpdateAllStatus` reported a running Windows Update install
+  whenever `TiWorker`/`TrustedInstaller` was alive, which is almost
+  always. `WuInstallRunning` now comes from
+  `IUpdateInstaller.IsBusy` (true/false/$null when unknown) and the
+  process check survives only as the advisory `ServicingProcessActive`
+  field.
 
 ### Added (earlier on this branch)
 

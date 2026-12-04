@@ -46,12 +46,32 @@ end.
 
 ## Install
 
-```powershell
-# from a clone of this repository
-Import-Module .\WinUpdateAll\WinUpdateAll.psd1
+From the PowerShell Gallery (once published):
 
-# or copy the WinUpdateAll folder somewhere and import the .psd1
+```powershell
+Install-Module WinUpdateAll -Scope CurrentUser
+Import-Module WinUpdateAll
 ```
+
+Or from a GitHub Release zip:
+
+```powershell
+# download WinUpdateAll-vX.Y.Z.zip from the releases page, then:
+Expand-Archive .\WinUpdateAll-vX.Y.Z.zip -DestinationPath $env:USERPROFILE\Modules
+Import-Module "$env:USERPROFILE\Modules\WinUpdateAll\WinUpdateAll.psd1"
+```
+
+From a clone of this repository:
+
+```powershell
+Import-Module .\WinUpdateAll\WinUpdateAll.psd1
+```
+
+**Recommended, optional:** `Install-Module Microsoft.WinGet.Client -Scope CurrentUser`.
+It is the official winget PowerShell module; when present, the winget
+scan uses its structured objects instead of parsing winget's text table
+(`-WingetBackend` / the `wingetBackend` config key control this; the
+module never installs it for you).
 
 ## Quick start
 
@@ -94,6 +114,7 @@ advisory reasons, log path).
 | `-ReportPath <file>` | Writes the result as `.json` or `.html` |
 | `-Quiet` | Only the summary on the console; details go to the log |
 | `-Language <culture>` | UI culture override (`it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`) |
+| `-WingetBackend <auto\|client\|text>` | Winget scan backend (`auto` = client module if installed, else text) |
 | `-SelfTest` | Self-diagnostics; alias for `Test-WinUpdateAll` |
 
 ```powershell
@@ -138,7 +159,8 @@ Set-WinUpdateAllConfig -Clear
 ```
 
 Supported keys: `exclude`, `skipDrivers`, `includeFeatureUpdates`,
-`skipStore`, `skipDefender`, `logRetention` (default 15), `language`.
+`skipStore`, `skipDefender`, `logRetention` (default 15), `language`,
+`wingetBackend` (`auto`, `client` or `text`).
 Unknown keys in the file are refused with a clear message.
 
 ### Register-WinUpdateAllTask / Unregister-WinUpdateAllTask
@@ -219,6 +241,28 @@ UI languages: `en-US` (base), `it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`.
 Override with `-Language` or the `language` config key; unknown cultures
 fall back to `en-US`. All tables carry the same keys — a Pester test fails
 on any missing or extra key.
+
+## Security
+
+- The module elevates only to do what you asked: installing updates,
+  writing the scheduled task or the shortcut. `-CheckOnly`, `-WhatIf`
+  and `-SelfTest` never need admin and never install anything.
+- It never reboots the machine by itself: a reboot is offered only at
+  the end of an interactive run and only after your confirmation.
+- It never installs `Microsoft.WinGet.Client` or any other module on
+  its own; the structured winget backend is used only when you install
+  it yourself.
+- Scheduled tasks run only while you are logged on (`Interactive`
+  logon type); no password is stored.
+- Releases from `v0.1.0` on are Authenticode-signed when the release
+  secrets are configured. Verify a downloaded copy with:
+
+  ```powershell
+  Get-AuthenticodeSignature .\WinUpdateAll\WinUpdateAll.psd1
+  ```
+
+  `Status` should read `Valid` (or `UnknownError` for a self-signed
+  dev certificate — check the signer yourself in that case).
 
 ## Safety notes
 

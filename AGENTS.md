@@ -33,8 +33,6 @@ Conventions for any coding agent working in this repository.
   `pwsh` (7).
 - Lint: `Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1`
   must report nothing. Errors and warnings fail CI.
-- `.briefs/` is excluded from git: never commit it and never reference its
-  path from committed files.
 - Do not run real updates: only `-CheckOnly` and `-SelfTest`.
 
 ## Behaviour parity
