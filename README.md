@@ -1,6 +1,8 @@
 # WinUpdateAll
 
 [![CI](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml/badge.svg)](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![PowerShell 5.1 | 7](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE.svg?logo=powershell&logoColor=white)](#requirements)
 
 WinUpdateAll is a PowerShell module that updates everything Windows offers in
 one run:
