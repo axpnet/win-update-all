@@ -49,7 +49,7 @@ Describe 'Quiet mode prompt lists' {
                     Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
                     Backend = 'text' }
             }
-            Mock Confirm-Action { param($Question, $DefaultNo, $CheckOnly, $Auto, $WhatIf) $false }
+            Mock Confirm-Action { $false }
 
             Invoke-WingetPhase
 
@@ -106,7 +106,7 @@ Describe 'Quiet mode prompt lists' {
                         KB = 'KB1'; SizeMB = 10; Downloaded = $false })
                     Status = @(); TimedOut = $false; Error = $null; Seconds = 1 }
             }
-            Mock Confirm-Action { param($Question, $DefaultNo, $CheckOnly, $Auto, $WhatIf) $false }
+            Mock Confirm-Action { $false }
 
             Invoke-WuPhase
 
