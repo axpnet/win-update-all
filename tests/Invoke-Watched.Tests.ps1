@@ -14,6 +14,21 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'collects :: status lines in .Status and not in .Output' {
+        InModuleScope WinUpdateAll {
+            $r = Invoke-Watched -Label 'status job' -Work {
+                '::first status line'
+                '::second status line'
+                'plain result'
+            }
+            @($r.Status) | Should -Contain 'first status line'
+            @($r.Status) | Should -Contain 'second status line'
+            @($r.Status).Count | Should -Be 2
+            @($r.Output) | Should -Contain 'plain result'
+            @($r.Output) | Should -Not -Contain 'first status line'
+        }
+    }
+
     It 'times out on a fractional limit' {
         InModuleScope WinUpdateAll {
             $r = Invoke-Watched -Label 'timeout job' -LimitMinutes 0.05 -Work {

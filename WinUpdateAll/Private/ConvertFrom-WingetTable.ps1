@@ -35,8 +35,14 @@ function ConvertFrom-WingetTable {
     $idCol = $idCol[0]
 
     $idStart = $idCol.Index
+    $idPos   = [array]::IndexOf($cols, $idCol)
     $next    = @($cols | Where-Object { $_.Index -gt $idStart } | Select-Object -First 1)
     $idEnd   = if ($next.Count) { $next[0].Index } else { $hdr.Length }
+
+    # Columns after Id are Version, Available and (optionally) Source, in this
+    # order on every winget version; only the headers are localized. From/To
+    # are taken positionally so the parser does not depend on header names.
+    $tailCols = @($cols | Select-Object -Skip ($idPos + 1))
 
     $rows = @()
     for ($i = $sep + 1; $i -lt $Lines.Count; $i++) {
@@ -47,9 +53,19 @@ function ConvertFrom-WingetTable {
         $id  = $line.Substring($idStart, $len).Trim()
         if ($id -eq '' -or $id -match '\s') { continue }
         if ($line.Substring($idEnd).Trim() -eq '') { continue }
+        $fields = @()
+        for ($j = 0; $j -lt $tailCols.Count; $j++) {
+            $fStart = $tailCols[$j].Index
+            $fEnd   = if ($j + 1 -lt $tailCols.Count) { $tailCols[$j + 1].Index } else { $line.Length }
+            if ($line.Length -le $fStart) { $fields += $null; continue }
+            $flen = [Math]::Min($fEnd - $fStart, $line.Length - $fStart)
+            $fields += $line.Substring($fStart, $flen).Trim()
+        }
         $rows += [pscustomobject]@{
             Name = $line.Substring(0, $idStart).Trim()
             Id   = $id
+            From = if ($fields.Count -ge 1) { $fields[0] } else { $null }
+            To   = if ($fields.Count -ge 2) { $fields[1] } else { $null }
         }
     }
     return $rows
