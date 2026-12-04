@@ -35,6 +35,10 @@ function Set-WinUpdateAllConfig {
         UI culture for every run (for example 'it-IT', 'de-DE', 'fr-FR',
         'es-ES', 'pt-BR'); empty string clears it.
 
+    .PARAMETER WingetBackend
+        Winget scan backend: 'auto' (default), 'client' or 'text';
+        empty string clears it back to 'auto'.
+
     .PARAMETER Clear
         Deletes config.json; all settings go back to defaults.
 
@@ -59,12 +63,15 @@ function Set-WinUpdateAllConfig {
         [bool]$SkipDefender,
         [int]$LogRetention,
         [string]$Language,
+        [ValidateSet('auto', 'client', 'text')]
+        [AllowEmptyString()]
+        [string]$WingetBackend,
         [switch]$Clear
     )
     $path = Get-WinUpdateAllConfigPath
 
     if ($Clear) {
-        if ($WhatIfPreference.IsPresent) {
+        if (-not $PSCmdlet.ShouldProcess($path, $script:Strings['Config.Action.Clear'])) {
             Write-Info ($script:Strings['Config.WhatIfClearFmt'] -f $path)
             return
         }
@@ -83,6 +90,7 @@ function Set-WinUpdateAllConfig {
         skipDefender          = $false
         logRetention          = 15
         language              = $null
+        wingetBackend         = 'auto'
     }
     if ($current) {
         foreach ($k in $cfg.Keys) { $cfg[$k] = $current[$k] }
@@ -101,9 +109,12 @@ function Set-WinUpdateAllConfig {
     if ($bound.ContainsKey('Language')) {
         $cfg['language'] = $(if ($Language) { $Language } else { $null })
     }
+    if ($bound.ContainsKey('WingetBackend')) {
+        $cfg['wingetBackend'] = $(if ($WingetBackend) { $WingetBackend } else { $null })
+    }
 
     $json = $cfg | ConvertTo-Json -Depth 4
-    if ($WhatIfPreference.IsPresent) {
+    if (-not $PSCmdlet.ShouldProcess($path, $script:Strings['Config.Action.Write'])) {
         Write-Host $json
         return
     }

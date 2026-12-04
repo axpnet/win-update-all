@@ -2,10 +2,10 @@
 
 A PowerShell module that updates everything Windows offers in one run:
 
-1. **Apps and programs** — winget
-2. **Microsoft Store apps** — MDM/WinRT scan
-3. **Windows Update** — the native COM API (`Microsoft.Update.Session`)
-4. **Microsoft Defender** — antivirus definitions
+1. **Apps and programs**: winget
+2. **Microsoft Store apps**: MDM/WinRT scan
+3. **Windows Update**: the native COM API (`Microsoft.Update.Session`)
+4. **Microsoft Defender**: antivirus definitions
 
 It is built for people who run it by hand on their own machines, on clients'
 machines, and from scheduled tasks: visible progress, time limits, honest
@@ -26,7 +26,7 @@ end.
   leftover and counts as a warning, not a block.
 - **The Windows version upgrade is treated separately.** Feature updates
   (for example "Windows 11, version 26H2") take tens of minutes and are not
-  installed unless you ask for them — never from a scheduled task unless you
+  installed unless you ask for them, and never from a scheduled task unless you
   explicitly enable them.
 - **The outcome is per single update**, not one verdict for the whole batch.
 - **Leftover winget packages get real advice.** When an app stays behind,
@@ -46,12 +46,32 @@ end.
 
 ## Install
 
-```powershell
-# from a clone of this repository
-Import-Module .\WinUpdateAll\WinUpdateAll.psd1
+From the PowerShell Gallery (once published):
 
-# or copy the WinUpdateAll folder somewhere and import the .psd1
+```powershell
+Install-Module WinUpdateAll -Scope CurrentUser
+Import-Module WinUpdateAll
 ```
+
+Or from a GitHub Release zip:
+
+```powershell
+# download WinUpdateAll-vX.Y.Z.zip from the releases page, then:
+Expand-Archive .\WinUpdateAll-vX.Y.Z.zip -DestinationPath $env:USERPROFILE\Modules
+Import-Module "$env:USERPROFILE\Modules\WinUpdateAll\WinUpdateAll.psd1"
+```
+
+From a clone of this repository:
+
+```powershell
+Import-Module .\WinUpdateAll\WinUpdateAll.psd1
+```
+
+**Recommended, optional:** `Install-Module Microsoft.WinGet.Client -Scope CurrentUser`.
+It is the official winget PowerShell module; when present, the winget
+scan uses its structured objects instead of parsing winget's text table
+(`-WingetBackend` / the `wingetBackend` config key control this; the
+module never installs it for you).
 
 ## Quick start
 
@@ -94,6 +114,7 @@ advisory reasons, log path).
 | `-ReportPath <file>` | Writes the result as `.json` or `.html` |
 | `-Quiet` | Only the summary on the console; details go to the log |
 | `-Language <culture>` | UI culture override (`it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`) |
+| `-WingetBackend <auto\|client\|text>` | Winget scan backend (`auto` = client module if installed, else text) |
 | `-SelfTest` | Self-diagnostics; alias for `Test-WinUpdateAll` |
 
 ```powershell
@@ -138,7 +159,8 @@ Set-WinUpdateAllConfig -Clear
 ```
 
 Supported keys: `exclude`, `skipDrivers`, `includeFeatureUpdates`,
-`skipStore`, `skipDefender`, `logRetention` (default 15), `language`.
+`skipStore`, `skipDefender`, `logRetention` (default 15), `language`,
+`wingetBackend` (`auto`, `client` or `text`).
 Unknown keys in the file are refused with a clear message.
 
 ### Register-WinUpdateAllTask / Unregister-WinUpdateAllTask
@@ -217,8 +239,30 @@ report; run scheduled tasks elevated to get a meaningful exit code.
 
 UI languages: `en-US` (base), `it-IT`, `de-DE`, `fr-FR`, `es-ES`, `pt-BR`.
 Override with `-Language` or the `language` config key; unknown cultures
-fall back to `en-US`. All tables carry the same keys — a Pester test fails
+fall back to `en-US`. All tables carry the same keys: a Pester test fails
 on any missing or extra key.
+
+## Security
+
+- The module elevates only to do what you asked: installing updates,
+  writing the scheduled task or the shortcut. `-CheckOnly`, `-WhatIf`
+  and `-SelfTest` never need admin and never install anything.
+- It never reboots the machine by itself: a reboot is offered only at
+  the end of an interactive run and only after your confirmation.
+- It never installs `Microsoft.WinGet.Client` or any other module on
+  its own; the structured winget backend is used only when you install
+  it yourself.
+- Scheduled tasks run only while you are logged on (`Interactive`
+  logon type); no password is stored.
+- Releases from `v0.1.0` on are Authenticode-signed when the release
+  secrets are configured. Verify a downloaded copy with:
+
+  ```powershell
+  Get-AuthenticodeSignature .\WinUpdateAll\WinUpdateAll.psd1
+  ```
+
+  `Status` should read `Valid` (or `UnknownError` for a self-signed
+  dev certificate; check the signer yourself in that case).
 
 ## Safety notes
 
@@ -228,7 +272,7 @@ on any missing or extra key.
   UpdateID, so the selection cannot go stale between search and install.
 - If winget reports an app still behind after the upgrade, the output
   explains the two possible causes:
-  1. the app needs a restart and still reports the old version — reboot and
+  1. the app needs a restart and still reports the old version: reboot and
      re-check;
   2. the new version uses a different install technology and winget will
      not overwrite it. In that case only `winget uninstall --id <id> --exact`
@@ -245,7 +289,7 @@ on any missing or extra key.
 
 ## FAQ
 
-**An app is still on the old version after the run — why?**
+**An app is still on the old version after the run. Why?**
 Either it needs a restart (winget still sees the old version until the app
 restarts) or the new package uses a different install technology and winget
 cannot overwrite in place. The run output tells you which case applies and,

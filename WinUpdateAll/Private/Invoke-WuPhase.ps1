@@ -30,6 +30,10 @@ function Invoke-WuPhase {
     }
 
     Write-Step $script:Strings['Wu.Searching']
+    # Under -Quiet the found list stays in the log buffer, except when an
+    # interactive prompt is about to ask about it: those lines must reach
+    # the console or the question refers to nothing visible.
+    $showList = $script:Quiet -and -not $CheckOnly -and -not $Auto -and -not $WhatIf
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
                              -ArgumentList @($catUpgrade) -Work {
         param($catUpgrade)
@@ -64,15 +68,26 @@ function Invoke-WuPhase {
     }
     elseif ($search.Error) {
         Write-Warn ($script:Strings['Wu.ApiErrorFmt'] -f $search.Error)
-        Write-Step $script:Strings['Wu.Fallback']
-        try {
-            Start-Process -FilePath "$env:SystemRoot\System32\UsoClient.exe" `
-                          -ArgumentList 'StartInteractiveScan' -WindowStyle Hidden
+        if ($CheckOnly -or $WhatIf) {
+            # UsoClient StartInteractiveScan lets Windows download and
+            # install by its own policy: under -CheckOnly/-WhatIf nothing
+            # may run, so only the search error is reported.
+            $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.SearchErrorReport']
+            $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                Status = 'failed'; Entries = @(); Error = [string]$search.Error }
+            $script:RunFailed = $true
         }
-        catch { }
-        $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.FallbackReport']
-        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'fallback'; Entries = @() }
-        $script:RunFailed = $true
+        else {
+            Write-Step $script:Strings['Wu.Fallback']
+            try {
+                Start-Process -FilePath "$env:SystemRoot\System32\UsoClient.exe" `
+                              -ArgumentList 'StartInteractiveScan' -WindowStyle Hidden
+            }
+            catch { }
+            $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.FallbackReport']
+            $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'fallback'; Entries = @() }
+            $script:RunFailed = $true
+        }
     }
     else {
         $found = @($search.Output)
@@ -89,18 +104,18 @@ function Invoke-WuPhase {
             $normal   = @($found | Where-Object { -not $_.IsDriver -and -not $_.IsUpgrade })
 
             Write-Info ''
-            Write-Info ($script:Strings['Wu.FoundFmt'] -f $found.Count) -Color White
+            Write-Info ($script:Strings['Wu.FoundFmt'] -f $found.Count) -Color White -ToConsole:$showList
             foreach ($u in $found) {
                 # some cumulative updates declare a plainly wrong size
                 $size = if ($u.SizeMB -le 0 -or $u.SizeMB -gt 10240) { $script:Strings['Wu.SizeUnknown'] } else { "$($u.SizeMB) MB" }
                 $tag  = if ($u.IsUpgrade) { $script:Strings['Wu.TagUpgrade'] + ' ' } elseif ($u.IsDriver) { $script:Strings['Wu.TagDriver'] + '   ' } else { '           ' }
-                Write-Info ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size)
+                Write-Info ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size) -ToConsole:$showList
             }
 
             $selected = @($normal)
             if ($drivers.Count) {
                 if ($SkipDrivers) {
-                    Write-Step ($script:Strings['Wu.DriversSkippedFmt'] -f $drivers.Count)
+                    Write-Step ($script:Strings['Wu.DriversSkippedFmt'] -f $drivers.Count) -ToConsole:$showList
                 }
                 else {
                     $selected += $drivers
@@ -108,15 +123,15 @@ function Invoke-WuPhase {
             }
             if ($upgrades.Count) {
                 if ($IncludeFeatureUpdates) {
-                    Write-Warn $script:Strings['Wu.IncludeUpgrade']
+                    Write-Warn $script:Strings['Wu.IncludeUpgrade'] -ToConsole:$showList
                     $selected += $upgrades
                 }
                 else {
                     Write-Info ''
-                    Write-Warn ($script:Strings['Wu.ExcludeUpgradeFmt'] -f $upgrades.Count)
-                    $upgrades | ForEach-Object { Write-Info "        - $($_.Title)" }
-                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint1'])"
-                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint2'])"
+                    Write-Warn ($script:Strings['Wu.ExcludeUpgradeFmt'] -f $upgrades.Count) -ToConsole:$showList
+                    $upgrades | ForEach-Object { Write-Info "        - $($_.Title)" -ToConsole:$showList }
+                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint1'])" -ToConsole:$showList
+                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint2'])" -ToConsole:$showList
                 }
             }
 

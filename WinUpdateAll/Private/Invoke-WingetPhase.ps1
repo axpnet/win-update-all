@@ -6,25 +6,32 @@ function Invoke-WingetPhase {
         [switch]$Auto,
         [switch]$SkipWinget,
         [switch]$WhatIf,
-        [string[]]$Exclude = @()
+        [string[]]$Exclude = @(),
+        [ValidateSet('auto', 'client', 'text')]
+        [string]$WingetBackend = 'auto'
     )
     Write-Section $script:Strings['Section.Winget']
     $pkgResults = New-Object System.Collections.ArrayList
     if ($SkipWinget) {
         Write-Warn $script:Strings['Winget.Skipped']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.Skipped']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'skipped'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'skipped'; Backend = $null; Packages = @() }
         return
     }
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
         Write-Err $script:Strings['Winget.Missing']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Winget.Missing']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'failed'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'failed'; Backend = $null; Packages = @() }
         $script:RunFailed = $true
         return
     }
+    # Under -Quiet the lists stay in the log buffer, except when an
+    # interactive prompt is about to ask about them: those lines must
+    # reach the console or the question refers to nothing visible.
+    $showList = $script:Quiet -and -not $CheckOnly -and -not $Auto -and -not $WhatIf
+
     if ($Exclude.Count) {
-        Write-Step ($script:Strings['Winget.ExcludedFmt'] -f $Exclude.Count)
+        Write-Step ($script:Strings['Winget.ExcludedFmt'] -f $Exclude.Count) -ToConsole:$showList
     }
 
     Write-Step $script:Strings['Winget.UpdateSources']
@@ -34,22 +41,23 @@ function Invoke-WingetPhase {
     }
 
     Write-Step $script:Strings['Winget.Searching']
-    $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude
+    $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude -Backend $WingetBackend
     $before = @($scan.Rows)
+    Write-Info ($script:Strings['Winget.BackendFmt'] -f $scan.Backend)
 
     Write-Info ''
     $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
-                  ForEach-Object { Write-Info "   $_" }
+                  ForEach-Object { Write-Info "   $_" -ToConsole:$showList }
     Write-Info ''
 
     if ($before.Count -eq 0) {
         Write-Ok $script:Strings['Winget.None']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.UpToDate']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Backend = $scan.Backend; Packages = @() }
         return
     }
 
-    Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White
+    Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White -ToConsole:$showList
 
     if ($WhatIf -and -not $CheckOnly) {
         Write-Step ($script:Strings['Winget.WhatIfStep'] -f $before.Count)
@@ -60,7 +68,7 @@ function Invoke-WingetPhase {
         $script:Report[$script:Strings['Report.AppWinget']] =
             $script:Strings['Winget.ReportWhatIfFmt'] -f $before.Count
         $script:PhaseData['Winget'] = [pscustomobject]@{
-            Status = 'what-if'; Packages = @($pkgResults.ToArray()) }
+            Status = 'what-if'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
         return
     }
 
@@ -73,17 +81,34 @@ function Invoke-WingetPhase {
                 Id = $p.Id; Name = $p.Name; From = $p.From; To = $p.To; Result = 'skipped' })
         }
         $script:PhaseData['Winget'] = [pscustomobject]@{
-            Status = 'skipped'; Packages = @($pkgResults.ToArray()) }
+            Status = 'skipped'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
         return
     }
 
     # An installer can hang despite --silent: 45-minute cap and heartbeat, so
-    # the window never looks dead.
-    $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 -Work {
-        winget upgrade --all --source winget --include-unknown --silent `
-                       --accept-package-agreements --accept-source-agreements `
-                       --disable-interactivity 2>&1 |
-            ForEach-Object { '::' + $_ }
+    # the window never looks dead. With exclusions, --all would upgrade the
+    # excluded packages anyway: each scanned id goes through its own
+    # 'winget upgrade --id' inside the same single job instead.
+    if ($Exclude.Count) {
+        $ids = @($before | ForEach-Object { $_.Id })
+        $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 `
+                             -ArgumentList (, $ids) -Work {
+            param($ids)
+            foreach ($id in $ids) {
+                winget upgrade --id $id --exact --source winget --include-unknown --silent `
+                    --accept-package-agreements --accept-source-agreements `
+                    --disable-interactivity 2>&1 |
+                    ForEach-Object { '::' + $_ }
+            }
+        }
+    }
+    else {
+        $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 -Work {
+            winget upgrade --all --source winget --include-unknown --silent `
+                --accept-package-agreements --accept-source-agreements `
+                --disable-interactivity 2>&1 |
+                ForEach-Object { '::' + $_ }
+        }
     }
     if ($run.TimedOut) {
         Write-Err $script:Strings['Winget.Timeout']
@@ -95,7 +120,7 @@ function Invoke-WingetPhase {
     # localized. Re-verify what is actually left behind instead.
     Write-Info ''
     Write-Step $script:Strings['Winget.Recheck']
-    $stillIds = @((Get-WingetUpgradable -Source 'winget' -Exclude $Exclude).Rows.Id)
+    $stillIds = @((Get-WingetUpgradable -Source 'winget' -Exclude $Exclude -Backend $WingetBackend).Rows.Id)
     $left     = @($before | Where-Object { $stillIds -contains $_.Id })
     $doneN    = $before.Count - $left.Count
 
@@ -137,5 +162,5 @@ function Invoke-WingetPhase {
     $script:Report[$script:Strings['Report.AppWinget']] =
         $script:Strings['Winget.ReportUpdatedFmt'] -f $doneN, $before.Count
     $script:PhaseData['Winget'] = [pscustomobject]@{
-        Status = 'done'; Packages = @($pkgResults.ToArray()) }
+        Status = 'done'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
 }

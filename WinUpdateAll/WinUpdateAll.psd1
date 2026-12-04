@@ -23,9 +23,11 @@
     AliasesToExport      = @()
     PrivateData = @{
         PSData = @{
-            Tags         = @('windows', 'update', 'winget', 'defender')
-            LicenseUri   = 'https://www.gnu.org/licenses/gpl-3.0.html'
-            ReleaseNotes = 'https://github.com/winupdateall/winupdateall'
+            Tags         = @('windows', 'winget', 'windows-update', 'defender',
+                             'updates', 'sysadmin', 'powershell')
+            LicenseUri   = 'https://github.com/axpnet/win-update-all/blob/main/LICENSE'
+            ProjectUri   = 'https://github.com/axpnet/win-update-all'
+            ReleaseNotes = 'https://github.com/axpnet/win-update-all/blob/main/CHANGELOG.md'
         }
     }
 }

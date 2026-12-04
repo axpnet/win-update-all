@@ -26,13 +26,12 @@ $script:SelfTestResults = @()
 $script:Strings = $null
 $stringsName  = 'WinUpdateAll.Strings.psd1'
 $uiName       = [System.Globalization.CultureInfo]::CurrentUICulture.Name
-$cultureName  = $null
-foreach ($candidate in @($uiName, ($uiName -split '-')[0], 'en-US') | Select-Object -Unique) {
-    if ($candidate -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "$candidate\$stringsName"))) {
-        $cultureName = $candidate
-        break
-    }
-}
+
+# The culture resolver is needed before the Private files are loaded, so
+# it is dot-sourced here; the Private sweep below re-defines it harmlessly.
+. (Join-Path $PSScriptRoot 'Private\Resolve-WinUpdateAllCulture.ps1')
+
+$cultureName = Resolve-WinUpdateAllCultureTable -Name $uiName
 if ($cultureName) {
     $script:Strings = Import-LocalizedData -BaseDirectory $PSScriptRoot `
                                            -FileName $stringsName `

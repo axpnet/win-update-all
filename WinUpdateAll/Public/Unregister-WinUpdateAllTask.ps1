@@ -22,7 +22,13 @@ function Unregister-WinUpdateAllTask {
         Write-Warn ($script:Strings['Task.NotFoundFmt'] -f $TaskName)
         return
     }
-    if ($WhatIfPreference.IsPresent) {
+    # Removing a task registered with RunLevel Highest needs elevation;
+    # limited tasks can be removed by any user. -WhatIf stays usable.
+    if ($task.Principal.RunLevel -eq 'Highest' -and
+        -not [bool]$WhatIfPreference -and -not (Test-WinUpdateAllElevated)) {
+        throw $script:Strings['Task.AdminRequired']
+    }
+    if (-not $PSCmdlet.ShouldProcess($TaskName, $script:Strings['Task.Action.Unregister'])) {
         Write-Info ($script:Strings['Task.WhatIfUnregisterFmt'] -f $TaskName)
         return
     }

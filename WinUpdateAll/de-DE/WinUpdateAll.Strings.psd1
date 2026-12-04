@@ -95,6 +95,10 @@
     'Winget.ReportWhatIfFmt'  = '{0} würden aktualisiert (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} aktualisiert'
     'Winget.ReportSkippedFmt' = '{0} verfügbar (übersprungen)'
+    'Winget.BackendFmt'       = 'winget-Backend: {0}'
+    'Winget.BackendFallbackFmt' = 'Das winget-Client-Backend ist fehlgeschlagen ({0}); Rückfall auf Textanalyse.'
+    'Winget.ClientMissing'    = 'Das Modul Microsoft.WinGet.Client ist nicht installiert'
+    'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Auf Wunsch übersprungen (-SkipStore).'
@@ -118,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'Windows-Update-API nicht nutzbar: {0}'
     'Wu.Fallback'             = 'Zurückfallen auf den UsoClient-Scan.'
     'Wu.FallbackReport'       = 'Scan gestartet (Fallback)'
+    'Wu.SearchErrorReport'    = 'Suchfehler'
     'Wu.DoneInFmt'            = 'Suche in {0} Sekunden abgeschlossen.'
     'Wu.UpToDate'             = 'Windows ist aktuell.'
     'Wu.FoundFmt'             = '{0} Updates gefunden:'
@@ -223,15 +228,19 @@
     'SelfTest.Check.Encoding' = 'Job-Ausgabekodierung'
 
     # Language override
-    'Language.FallbackFmt'    = 'Sprache "{0}" nicht verfügbar: Rückfall auf en-US.'
+    'Language.FallbackFmt'    = 'Sprache "{0}" nicht verfügbar: Rückfall auf {1}.'
 
     # Configuration file
     'Config.SavedFmt'         = 'Konfiguration gespeichert unter {0}'
     'Config.ClearedFmt'       = 'Konfiguration entfernt: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: würde {0} löschen.'
+    'Config.Action.Write'     = 'die Konfigurationsdatei schreiben'
+    'Config.Action.Clear'     = 'die Konfigurationsdatei löschen'
     'Config.UnknownKeysFmt'   = 'Unbekannte Konfigurationsschlüssel: {0}. Erlaubte Schlüssel: {1}'
     'Config.InvalidJsonFmt'   = 'Die Konfigurationsdatei ist kein gültiges JSON: {0}'
     'Config.PathFmt'          = 'Konfigurationsdatei: {0}'
+    'Config.InvalidWingetBackendFmt' = 'Ungültiger wingetBackend-Wert "{0}" in der Konfiguration; "auto" wird verwendet.'
+    'Config.InvalidLogRetentionFmt'  = 'Ungültiger logRetention-Wert "{0}" in der Konfiguration; 15 wird verwendet.'
 
     # Reports
     'Report.WrittenFmt'       = 'Bericht geschrieben: {0}'
@@ -243,10 +252,14 @@
     'Task.NotFoundFmt'        = 'Geplante Aufgabe "{0}" nicht gefunden.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: würde geplante Aufgabe "{0}" mit Aktion registrieren: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: würde geplante Aufgabe "{0}" entfernen.'
+    'Task.Action.Register'    = 'die geplante Aufgabe registrieren'
+    'Task.Action.Unregister'  = 'die geplante Aufgabe entfernen'
+    'Task.AdminRequired'     = 'Vorgang nicht möglich: eine erhöhte Sitzung ist erforderlich. Starte PowerShell als Administrator neu.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Verknüpfung erstellt: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: würde Verknüpfung "{0}" -> {1} {2} erstellen'
+    'Shortcut.Action.Create'  = 'die Verknüpfung erstellen'
 
     # Run history
     'History.NoneFmt'         = 'Keine Berichte in {0} gefunden.'

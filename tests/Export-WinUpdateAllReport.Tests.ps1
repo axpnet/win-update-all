@@ -65,6 +65,53 @@ Describe 'Export-WinUpdateAllReport' {
         }
     }
 
+    It 'throws on an extension that is neither .json nor .html' {
+        InModuleScope WinUpdateAll {
+            $dir = Join-Path $env:TEMP 'winupdateall-report-tests'
+            $result = [pscustomobject]@{
+                Type = 'WinUpdateAll.RunResult'; Outcome = 'success'
+                Started = ''; Ended = ''; Machine = 'TESTPC'
+                PowerShellVersion = '7.0.0'
+                Phases = [pscustomobject]@{}; WingetPackages = @()
+                WindowsUpdates = @(); Defender = $null
+                Reboot = [pscustomobject]@{ Required = $false; Blocking = @(); Advisory = @() }
+                LogPath = 'x.log'; ReportPath = ''
+            }
+            { Export-WinUpdateAllReport -Result $result -Path (Join-Path $dir 'run.txt') } |
+                Should -Throw
+            { Export-WinUpdateAllReport -Result $result -Path (Join-Path $dir 'run') } |
+                Should -Throw
+        }
+    }
+
+    It 'writes JSON and HTML as UTF-8 without BOM' {
+        InModuleScope WinUpdateAll {
+            $dir = Join-Path $env:TEMP 'winupdateall-report-tests'
+            $result = [pscustomobject]@{
+                Type              = 'WinUpdateAll.RunResult'
+                Started           = '2026-12-04T15:30:00.0000000+01:00'
+                Ended             = '2026-12-04T15:45:00.0000000+01:00'
+                Machine           = 'TESTPC'
+                PowerShellVersion = '7.0.0'
+                Phases            = [pscustomobject]@{ Winget = 'ok' }
+                WingetPackages    = @()
+                WindowsUpdates    = @()
+                Defender          = $null
+                Reboot            = [pscustomobject]@{ Required = $false; Blocking = @(); Advisory = @() }
+                LogPath           = 'x.log'
+                ReportPath        = ''
+                Outcome           = 'success'
+            }
+            foreach ($name in @('run-nobom.json', 'run-nobom.html')) {
+                $p = Join-Path $dir $name
+                Export-WinUpdateAllReport -Result $result -Path $p
+                $bytes = [IO.File]::ReadAllBytes($p)
+                ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) |
+                    Should -BeFalse -Because "$name starts with a UTF-8 BOM"
+            }
+        }
+    }
+
     It 'localizes the HTML labels and sets the lang attribute' {
         InModuleScope WinUpdateAll {
             $dir = Join-Path $env:TEMP 'winupdateall-report-tests'

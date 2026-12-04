@@ -95,6 +95,10 @@
     'Winget.ReportWhatIfFmt'  = '{0} se actualizarían (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} actualizadas'
     'Winget.ReportSkippedFmt' = '{0} disponibles (omitidas)'
+    'Winget.BackendFmt'       = 'backend de winget: {0}'
+    'Winget.BackendFallbackFmt' = 'El backend de cliente de winget falló ({0}); se usa el análisis de texto.'
+    'Winget.ClientMissing'    = 'El módulo Microsoft.WinGet.Client no está instalado'
+    'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Omitido a petición (-SkipStore).'
@@ -118,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'API de Windows Update no utilizable: {0}'
     'Wu.Fallback'             = 'Recurriendo al análisis de UsoClient.'
     'Wu.FallbackReport'       = 'análisis iniciado (alternativa)'
+    'Wu.SearchErrorReport'    = 'error de búsqueda'
     'Wu.DoneInFmt'            = 'Búsqueda terminada en {0} segundos.'
     'Wu.UpToDate'             = 'Windows está actualizado.'
     'Wu.FoundFmt'             = 'Encontradas {0} actualizaciones:'
@@ -223,15 +228,19 @@
     'SelfTest.Check.Encoding' = 'Codificación de salida del trabajo'
 
     # Language override
-    'Language.FallbackFmt'    = 'Idioma "{0}" no disponible: uso en-US.'
+    'Language.FallbackFmt'    = 'Idioma "{0}" no disponible: uso {1}.'
 
     # Configuration file
     'Config.SavedFmt'         = 'Configuración guardada en {0}'
     'Config.ClearedFmt'       = 'Configuración eliminada: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: eliminaría {0}.'
+    'Config.Action.Write'     = 'escribir el archivo de configuración'
+    'Config.Action.Clear'     = 'eliminar el archivo de configuración'
     'Config.UnknownKeysFmt'   = 'Claves de configuración desconocidas: {0}. Claves permitidas: {1}'
     'Config.InvalidJsonFmt'   = 'El archivo de configuración no es JSON válido: {0}'
     'Config.PathFmt'          = 'Archivo de configuración: {0}'
+    'Config.InvalidWingetBackendFmt' = 'Valor wingetBackend no válido "{0}" en la configuración; se usa "auto".'
+    'Config.InvalidLogRetentionFmt'  = 'Valor logRetention no válido "{0}" en la configuración; se usa 15.'
 
     # Reports
     'Report.WrittenFmt'       = 'Informe escrito: {0}'
@@ -243,10 +252,14 @@
     'Task.NotFoundFmt'        = 'Tarea programada "{0}" no encontrada.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: registraría la tarea programada "{0}" con la acción: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: eliminaría la tarea programada "{0}".'
+    'Task.Action.Register'    = 'registrar la tarea programada'
+    'Task.Action.Unregister'  = 'eliminar la tarea programada'
+    'Task.AdminRequired'     = 'Operación no realizada: se requiere una sesión elevada. Vuelve a abrir PowerShell como administrador.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Acceso directo creado: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: crearía el acceso directo "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'crear el acceso directo'
 
     # Run history
     'History.NoneFmt'         = 'No se encontraron informes en {0}.'

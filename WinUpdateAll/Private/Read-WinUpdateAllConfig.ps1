@@ -28,6 +28,7 @@ function Read-WinUpdateAllConfig {
         skipDefender          = $false
         logRetention          = 15
         language              = $null
+        wingetBackend         = 'auto'
     }
     $props = @($raw.PSObject.Properties | ForEach-Object { $_.Name })
     $unknown = @($props | Where-Object { $allowed -notcontains $_ })

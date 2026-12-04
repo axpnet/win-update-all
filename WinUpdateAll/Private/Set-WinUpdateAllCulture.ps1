@@ -1,8 +1,10 @@
 function Set-WinUpdateAllCulture {
     <#
         Overrides $script:Strings for the current run. Accepts a full culture
-        name ('de-DE'), a neutral one ('de') or anything else: unknown values
-        fall back to en-US with a notice instead of breaking the run.
+        name ('de-DE'), a neutral one ('de') or a related culture ('de-AT'):
+        Resolve-WinUpdateAllCultureTable picks the closest shipped table and
+        unknown values fall back to en-US with a notice instead of breaking
+        the run.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
     [CmdletBinding()]
@@ -11,28 +13,20 @@ function Set-WinUpdateAllCulture {
     )
     if (-not $Culture) { return }
     $stringsFile = 'WinUpdateAll.Strings.psd1'
-    $candidates  = @($Culture, ($Culture -split '-')[0], 'en-US') |
-                   Where-Object { $_ } | Select-Object -Unique
-    $loaded = $null
-    $used   = $null
-    foreach ($c in $candidates) {
-        $dir = Join-Path $script:ModuleRoot $c
-        if (Test-Path -LiteralPath (Join-Path $dir $stringsFile)) {
-            try {
-                $loaded = Import-LocalizedData -BaseDirectory $script:ModuleRoot `
-                                           -FileName $stringsFile `
-                                           -UICulture $c
-                $used = $c
-                break
-            }
-            catch { }
-        }
+    $used = Resolve-WinUpdateAllCultureTable -Name $Culture
+    if (-not $used) { return }
+    if ($used -ne $Culture) {
+        Write-Info ($script:Strings['Language.FallbackFmt'] -f $Culture, $used)
     }
+    $loaded = $null
+    try {
+        $loaded = Import-LocalizedData -BaseDirectory $script:ModuleRoot `
+                                   -FileName $stringsFile `
+                                   -UICulture $used
+    }
+    catch { }
     if ($loaded) {
-        if ($used -ne $Culture -and $Culture -ne 'en-US') {
-            Write-Info ($script:Strings['Language.FallbackFmt'] -f $Culture)
-        }
-        $script:Strings    = $loaded
+        $script:Strings     = $loaded
         $script:CultureName = $used
     }
 }

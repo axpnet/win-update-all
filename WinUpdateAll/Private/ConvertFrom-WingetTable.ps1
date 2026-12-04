@@ -62,10 +62,11 @@ function ConvertFrom-WingetTable {
             $fields += $line.Substring($fStart, $flen).Trim()
         }
         $rows += [pscustomobject]@{
-            Name = $line.Substring(0, $idStart).Trim()
-            Id   = $id
-            From = if ($fields.Count -ge 1) { $fields[0] } else { $null }
-            To   = if ($fields.Count -ge 2) { $fields[1] } else { $null }
+            Name   = $line.Substring(0, $idStart).Trim()
+            Id     = $id
+            From   = if ($fields.Count -ge 1) { $fields[0] } else { $null }
+            To     = if ($fields.Count -ge 2) { $fields[1] } else { $null }
+            Source = if ($fields.Count -ge 3) { $fields[2] } else { $null }
         }
     }
     return $rows

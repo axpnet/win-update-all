@@ -68,11 +68,24 @@ function Register-WinUpdateAllTask {
         $ReportPath = Join-Path $env:LOCALAPPDATA 'WinUpdateAll\Reports\WinUpdateAll-report.json'
     }
 
+    # The task runs with RunLevel Highest, so registration needs an
+    # elevated session. -WhatIf stays usable unelevated.
+    if (-not [bool]$WhatIfPreference -and -not (Test-WinUpdateAllElevated)) {
+        throw $script:Strings['Task.AdminRequired']
+    }
+
     $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                  "Import-Module -Name '$($psd1 -replace "'", "''")'; " +
                  "Invoke-WinUpdateAll -Auto -Quiet -ReportPath '$($ReportPath -replace "'", "''")'" +
                  $(if ($IncludeFeatureUpdates) { ' -IncludeFeatureUpdates' } else { '' }))
+    $actionLine = "powershell.exe " + ($argList -join ' ')
+
+    if (-not $PSCmdlet.ShouldProcess($TaskName, $script:Strings['Task.Action.Register'])) {
+        Write-Info ($script:Strings['Task.WhatIfRegisterFmt'] -f $TaskName, $actionLine)
+        return
+    }
+
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ($argList -join ' ')
 
     if ($Daily) {
@@ -85,12 +98,6 @@ function Register-WinUpdateAllTask {
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries:$false
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `
                 -LogonType Interactive -RunLevel Highest
-
-    $actionLine = "powershell.exe " + ($action.Arguments)
-    if ($WhatIfPreference.IsPresent) {
-        Write-Info ($script:Strings['Task.WhatIfRegisterFmt'] -f $TaskName, $actionLine)
-        return
-    }
 
     $reportDir = Split-Path -Parent $ReportPath
     if (-not (Test-Path -LiteralPath $reportDir)) {

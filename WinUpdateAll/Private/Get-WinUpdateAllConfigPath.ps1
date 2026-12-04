@@ -18,5 +18,5 @@ function Get-WinUpdateAllConfigKey {
     [OutputType([string[]])]
     param()
     return @('exclude', 'skipDrivers', 'includeFeatureUpdates', 'skipStore',
-             'skipDefender', 'logRetention', 'language')
+             'skipDefender', 'logRetention', 'language', 'wingetBackend')
 }

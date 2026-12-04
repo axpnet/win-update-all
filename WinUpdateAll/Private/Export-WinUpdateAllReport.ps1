@@ -25,12 +25,15 @@ function Export-WinUpdateAllReport {
                 $prop.Value = ([datetimeoffset]$prop.Value).ToString('o')
             }
         }
-        ($out | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $Path -Encoding UTF8
+        # WriteAllText with an explicitly BOM-less UTF8Encoding: Set-Content
+        # -Encoding UTF8 writes a BOM on Windows PowerShell 5.1 but not on
+        # PowerShell 7, and the report bytes must be identical on both.
+        $json = [string]($out | ConvertTo-Json -Depth 8)
+        [IO.File]::WriteAllText($Path, $json, (New-Object Text.UTF8Encoding($false)))
         return
     }
     if ($ext -ne '.html') {
-        Write-Err ($script:Strings['Report.BadExtensionFmt'] -f $ext)
-        return
+        throw ($script:Strings['Report.BadExtensionFmt'] -f $ext)
     }
 
     function S([string]$key) { return [string]$script:Strings[$key] }

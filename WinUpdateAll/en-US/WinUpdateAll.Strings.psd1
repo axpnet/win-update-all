@@ -95,6 +95,10 @@
     'Winget.ReportWhatIfFmt'  = '{0} would be updated (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} updated'
     'Winget.ReportSkippedFmt' = '{0} available (skipped)'
+    'Winget.BackendFmt'       = 'winget backend: {0}'
+    'Winget.BackendFallbackFmt' = 'winget client backend failed ({0}); falling back to text parsing.'
+    'Winget.ClientMissing'    = 'Microsoft.WinGet.Client module not installed'
+    'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Skipped on request (-SkipStore).'
@@ -118,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'Windows Update API not usable: {0}'
     'Wu.Fallback'             = 'Falling back to the UsoClient scan.'
     'Wu.FallbackReport'       = 'scan started (fallback)'
+    'Wu.SearchErrorReport'    = 'search error'
     'Wu.DoneInFmt'            = 'Search finished in {0} seconds.'
     'Wu.UpToDate'             = 'Windows is up to date.'
     'Wu.FoundFmt'             = 'Found {0} updates:'
@@ -223,15 +228,19 @@
     'SelfTest.Check.Encoding' = 'Job output encoding'
 
     # Language override
-    'Language.FallbackFmt'    = 'Language "{0}" not available: falling back to en-US.'
+    'Language.FallbackFmt'    = 'Language "{0}" not available: falling back to {1}.'
 
     # Configuration file
     'Config.SavedFmt'         = 'Configuration saved to {0}'
     'Config.ClearedFmt'       = 'Configuration removed: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: would delete {0}.'
+    'Config.Action.Write'     = 'write the configuration file'
+    'Config.Action.Clear'     = 'delete the configuration file'
     'Config.UnknownKeysFmt'   = 'Unknown configuration keys: {0}. Allowed keys: {1}'
     'Config.InvalidJsonFmt'   = 'Configuration file is not valid JSON: {0}'
     'Config.PathFmt'          = 'Config file: {0}'
+    'Config.InvalidWingetBackendFmt' = 'Invalid wingetBackend value "{0}" in config; using "auto".'
+    'Config.InvalidLogRetentionFmt'  = 'Invalid logRetention value "{0}" in config; using 15.'
 
     # Reports
     'Report.WrittenFmt'       = 'Report written: {0}'
@@ -243,10 +252,14 @@
     'Task.NotFoundFmt'        = 'Scheduled task "{0}" not found.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: would register scheduled task "{0}" with action: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: would remove scheduled task "{0}".'
+    'Task.Action.Register'    = 'register the scheduled task'
+    'Task.Action.Unregister'  = 'remove the scheduled task'
+    'Task.AdminRequired'     = 'This operation requires an elevated session: relaunch PowerShell as Administrator.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Shortcut created: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: would create shortcut "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'create the shortcut'
 
     # Run history
     'History.NoneFmt'         = 'No reports found in {0}.'

@@ -1,4 +1,7 @@
 function Write-Warn {
-    param([Parameter(Mandatory)][string]$Text)
-    Write-Ui -Text "  [!]  $Text" -Color Yellow
+    param(
+        [Parameter(Mandatory)][string]$Text,
+        [switch]$ToConsole
+    )
+    Write-Ui -Text "  [!]  $Text" -Color Yellow -ToConsole:$ToConsole
 }

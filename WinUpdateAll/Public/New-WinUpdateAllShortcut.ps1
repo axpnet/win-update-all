@@ -31,18 +31,19 @@ function New-WinUpdateAllShortcut {
     if (-not $Path) {
         $Path = [Environment]::GetFolderPath('Desktop')
     }
-    if (-not (Test-Path -LiteralPath $Path)) {
-        $null = New-Item -ItemType Directory -Path $Path -Force
-    }
     $lnkPath = Join-Path $Path $Name
 
     $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
     $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $arguments = '-NoProfile -ExecutionPolicy Bypass -Command "Import-Module -Name ''{0}''; Invoke-WinUpdateAll"' -f ($psd1 -replace "'", "''")
 
-    if ($WhatIfPreference.IsPresent) {
+    if (-not $PSCmdlet.ShouldProcess($lnkPath, $script:Strings['Shortcut.Action.Create'])) {
         Write-Info ($script:Strings['Shortcut.WhatIfFmt'] -f $lnkPath, $psExe, $arguments)
         return
+    }
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        $null = New-Item -ItemType Directory -Path $Path -Force
     }
 
     $shell = New-Object -ComObject WScript.Shell

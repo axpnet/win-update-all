@@ -74,7 +74,9 @@ function Invoke-WinUpdateAll {
 
     .PARAMETER ReportPath
         Writes the run result to this file: .json for machine-readable
-        output, .html for a single self-contained printable page.
+        output, .html for a single self-contained printable page. Any
+        other extension is refused before the run starts. Relative paths
+        resolve against the current location.
 
     .PARAMETER Quiet
         Only the summary stays on the console; every other line is written
@@ -83,6 +85,14 @@ function Invoke-WinUpdateAll {
     .PARAMETER Language
         UI culture override (for example 'it-IT', 'de-DE'). Unknown values
         fall back to en-US. Also settable via the "language" config key.
+
+    .PARAMETER WingetBackend
+        How the winget scan lists upgradable packages: 'auto' (default)
+        uses the structured Microsoft.WinGet.Client module when installed
+        and falls back to parsing winget's text output; 'client' and
+        'text' force one side but still fall back rather than fail. The
+        actual install always goes through winget.exe. Also settable via
+        the "wingetBackend" config key.
 
     .EXAMPLE
         Invoke-WinUpdateAll
@@ -128,7 +138,9 @@ function Invoke-WinUpdateAll {
         [string[]]$Exclude,
         [string]$ReportPath,
         [switch]$Quiet,
-        [string]$Language
+        [string]$Language,
+        [ValidateSet('auto', 'client', 'text')]
+        [string]$WingetBackend
     )
 
     # ------------------------------------------------------------- config ---
@@ -145,6 +157,19 @@ function Invoke-WinUpdateAll {
     Initialize-WinUpdateAllUi
     if ($cfgErr) { Write-Warn $cfgErr }
 
+    # ReportPath is validated before anything runs: an unknown extension
+    # used to write nothing and still print "Report written". Relative
+    # paths resolve against the caller's $PWD, not the process cwd.
+    $effReportPath = $null
+    if ($ReportPath) {
+        $reportExt = [IO.Path]::GetExtension($ReportPath)
+        if ($reportExt -notin @('.json', '.html')) {
+            $badExt = if ($reportExt) { $reportExt } else { $ReportPath }
+            throw ($script:Strings['Report.BadExtensionFmt'] -f $badExt)
+        }
+        $effReportPath = Resolve-WinUpdateAllPath -Path $ReportPath
+    }
+
     # Effective values: an explicitly bound parameter always beats config.
     $effExclude    = if ($PSBoundParameters.ContainsKey('Exclude')) { @($Exclude) }
                      elseif ($cfg) { @($cfg['exclude']) } else { @() }
@@ -156,9 +181,19 @@ function Invoke-WinUpdateAll {
                      elseif ($cfg) { [bool]$cfg['skipStore'] } else { $false }
     $effSkipDef    = if ($PSBoundParameters.ContainsKey('SkipDefender')) { [bool]$SkipDefender }
                      elseif ($cfg) { [bool]$cfg['skipDefender'] } else { $false }
-    $retention     = if ($cfg -and $cfg['logRetention'] -is [int] -and $cfg['logRetention'] -ge 1) {
-                          [int]$cfg['logRetention'] } else { 15 }
-    $whatIf        = $WhatIfPreference.IsPresent
+    $effWingetBackend = if ($PSBoundParameters.ContainsKey('WingetBackend')) { $WingetBackend }
+                        elseif ($cfg -and $cfg['wingetBackend']) { [string]$cfg['wingetBackend'] }
+                        else { 'auto' }
+    if ($effWingetBackend -notin @('auto', 'client', 'text')) {
+        Write-Warn ($script:Strings['Config.InvalidWingetBackendFmt'] -f $effWingetBackend)
+        $effWingetBackend = 'auto'
+    }
+    $cfgRetention  = if ($cfg) { $cfg['logRetention'] } else { $null }
+    $retention     = Resolve-WinUpdateAllLogRetention -Value $cfgRetention
+    # $WhatIfPreference is a plain bool when set session-wide ($true), not a
+    # SwitchParameter: .IsPresent would read $null and the run would go ahead
+    # for real. Cast to bool so both forms count.
+    $whatIf        = [bool]$WhatIfPreference
 
     # ------------------------------------------------------------- elevation ---
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -231,7 +266,7 @@ function Invoke-WinUpdateAll {
     }
 
     Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
-                              -WhatIf:$whatIf -Exclude $effExclude
+                              -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
     Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
     Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
                               -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
@@ -286,8 +321,14 @@ function Invoke-WinUpdateAll {
     $wingetPkgs = @()
     $wuEntries  = @()
     $defender   = $null
-    if ($script:PhaseData['Winget'] -and $script:PhaseData['Winget'].PSObject.Properties['Packages']) {
-        $wingetPkgs = @($script:PhaseData['Winget'].Packages)
+    $wingetBackendUsed = $null
+    if ($script:PhaseData['Winget']) {
+        if ($script:PhaseData['Winget'].PSObject.Properties['Packages']) {
+            $wingetPkgs = @($script:PhaseData['Winget'].Packages)
+        }
+        if ($script:PhaseData['Winget'].PSObject.Properties['Backend']) {
+            $wingetBackendUsed = $script:PhaseData['Winget'].Backend
+        }
     }
     if ($script:PhaseData['WindowsUpdate'] -and
         $script:PhaseData['WindowsUpdate'].PSObject.Properties['Entries']) {
@@ -306,6 +347,7 @@ function Invoke-WinUpdateAll {
         PowerShellVersion  = $PSVersionTable.PSVersion.ToString()
         Phases             = $phaseObj
         WingetPackages     = $wingetPkgs
+        WingetBackend      = $wingetBackendUsed
         WindowsUpdates     = $wuEntries
         Defender           = $defender
         Reboot             = [pscustomobject]@{
@@ -314,15 +356,15 @@ function Invoke-WinUpdateAll {
             Advisory = @($rebootEnd.Advisory)
         }
         LogPath            = $script:LogFile
-        ReportPath         = $ReportPath
+        ReportPath         = $effReportPath
         Outcome            = $outcome
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.RunResult')
 
-    if ($ReportPath) {
+    if ($effReportPath) {
         try {
-            Export-WinUpdateAllReport -Result $result -Path $ReportPath
-            Write-Info ($script:Strings['Report.WrittenFmt'] -f $ReportPath)
+            Export-WinUpdateAllReport -Result $result -Path $effReportPath
+            Write-Info ($script:Strings['Report.WrittenFmt'] -f $effReportPath)
         }
         catch {
             Write-Err ($script:Strings['Wu.ErrorFmt'] -f $_.Exception.Message)
