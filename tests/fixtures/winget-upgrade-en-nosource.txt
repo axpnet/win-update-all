@@ -1,0 +1,14 @@
+Checking for updates...
+
+-
+Name                                Id                                      Version       Available
+--------------------------------------------------------------------------------------------------------
+7-Zip                               7zip.7zip                               24.08         < 24.09
+Microsoft Visual Studio Code        Microsoft.VisualStudioCode              1.95.0        1.96.2
+Git                                 Git.Git                                 2.45.0        2.47.0
+Example Font                        winget-font.ExampleFont                 1.0.0         1.1.0
+
+-
+\
+4 packages have upgrades available.
+
