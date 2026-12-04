@@ -122,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'API de Windows Update no utilizable: {0}'
     'Wu.Fallback'             = 'Recurriendo al análisis de UsoClient.'
     'Wu.FallbackReport'       = 'análisis iniciado (alternativa)'
+    'Wu.SearchErrorReport'    = 'error de búsqueda'
     'Wu.DoneInFmt'            = 'Búsqueda terminada en {0} segundos.'
     'Wu.UpToDate'             = 'Windows está actualizado.'
     'Wu.FoundFmt'             = 'Encontradas {0} actualizaciones:'

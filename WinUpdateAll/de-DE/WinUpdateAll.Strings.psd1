@@ -122,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'Windows-Update-API nicht nutzbar: {0}'
     'Wu.Fallback'             = 'Zurückfallen auf den UsoClient-Scan.'
     'Wu.FallbackReport'       = 'Scan gestartet (Fallback)'
+    'Wu.SearchErrorReport'    = 'Suchfehler'
     'Wu.DoneInFmt'            = 'Suche in {0} Sekunden abgeschlossen.'
     'Wu.UpToDate'             = 'Windows ist aktuell.'
     'Wu.FoundFmt'             = '{0} Updates gefunden:'

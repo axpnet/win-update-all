@@ -64,15 +64,26 @@ function Invoke-WuPhase {
     }
     elseif ($search.Error) {
         Write-Warn ($script:Strings['Wu.ApiErrorFmt'] -f $search.Error)
-        Write-Step $script:Strings['Wu.Fallback']
-        try {
-            Start-Process -FilePath "$env:SystemRoot\System32\UsoClient.exe" `
-                          -ArgumentList 'StartInteractiveScan' -WindowStyle Hidden
+        if ($CheckOnly -or $WhatIf) {
+            # UsoClient StartInteractiveScan lets Windows download and
+            # install by its own policy: under -CheckOnly/-WhatIf nothing
+            # may run, so only the search error is reported.
+            $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.SearchErrorReport']
+            $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                Status = 'failed'; Entries = @(); Error = [string]$search.Error }
+            $script:RunFailed = $true
         }
-        catch { }
-        $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.FallbackReport']
-        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'fallback'; Entries = @() }
-        $script:RunFailed = $true
+        else {
+            Write-Step $script:Strings['Wu.Fallback']
+            try {
+                Start-Process -FilePath "$env:SystemRoot\System32\UsoClient.exe" `
+                              -ArgumentList 'StartInteractiveScan' -WindowStyle Hidden
+            }
+            catch { }
+            $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.FallbackReport']
+            $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'fallback'; Entries = @() }
+            $script:RunFailed = $true
+        }
     }
     else {
         $found = @($search.Output)

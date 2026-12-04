@@ -122,6 +122,7 @@
     'Wu.ApiErrorFmt'          = 'Windows Update API not usable: {0}'
     'Wu.Fallback'             = 'Falling back to the UsoClient scan.'
     'Wu.FallbackReport'       = 'scan started (fallback)'
+    'Wu.SearchErrorReport'    = 'search error'
     'Wu.DoneInFmt'            = 'Search finished in {0} seconds.'
     'Wu.UpToDate'             = 'Windows is up to date.'
     'Wu.FoundFmt'             = 'Found {0} updates:'
