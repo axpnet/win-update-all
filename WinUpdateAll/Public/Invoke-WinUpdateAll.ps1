@@ -74,7 +74,9 @@ function Invoke-WinUpdateAll {
 
     .PARAMETER ReportPath
         Writes the run result to this file: .json for machine-readable
-        output, .html for a single self-contained printable page.
+        output, .html for a single self-contained printable page. Any
+        other extension is refused before the run starts. Relative paths
+        resolve against the current location.
 
     .PARAMETER Quiet
         Only the summary stays on the console; every other line is written
@@ -154,6 +156,19 @@ function Invoke-WinUpdateAll {
 
     Initialize-WinUpdateAllUi
     if ($cfgErr) { Write-Warn $cfgErr }
+
+    # ReportPath is validated before anything runs: an unknown extension
+    # used to write nothing and still print "Report written". Relative
+    # paths resolve against the caller's $PWD, not the process cwd.
+    $effReportPath = $null
+    if ($ReportPath) {
+        $reportExt = [IO.Path]::GetExtension($ReportPath)
+        if ($reportExt -notin @('.json', '.html')) {
+            $badExt = if ($reportExt) { $reportExt } else { $ReportPath }
+            throw ($script:Strings['Report.BadExtensionFmt'] -f $badExt)
+        }
+        $effReportPath = Resolve-WinUpdateAllPath -Path $ReportPath
+    }
 
     # Effective values: an explicitly bound parameter always beats config.
     $effExclude    = if ($PSBoundParameters.ContainsKey('Exclude')) { @($Exclude) }
@@ -338,15 +353,15 @@ function Invoke-WinUpdateAll {
             Advisory = @($rebootEnd.Advisory)
         }
         LogPath            = $script:LogFile
-        ReportPath         = $ReportPath
+        ReportPath         = $effReportPath
         Outcome            = $outcome
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.RunResult')
 
-    if ($ReportPath) {
+    if ($effReportPath) {
         try {
-            Export-WinUpdateAllReport -Result $result -Path $ReportPath
-            Write-Info ($script:Strings['Report.WrittenFmt'] -f $ReportPath)
+            Export-WinUpdateAllReport -Result $result -Path $effReportPath
+            Write-Info ($script:Strings['Report.WrittenFmt'] -f $effReportPath)
         }
         catch {
             Write-Err ($script:Strings['Wu.ErrorFmt'] -f $_.Exception.Message)
