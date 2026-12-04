@@ -8,14 +8,14 @@ Releases are cut by pushing a tag `v<version>` (for example `v0.1.0`). The
 2. Verifies the tag matches `ModuleVersion` in
    `WinUpdateAll/WinUpdateAll.psd1`; the run fails otherwise.
 3. Authenticode-signs every `.ps1`, `.psm1`, `.psd1` and `.ps1xml` under
-   `WinUpdateAll/` with an RFC 3161 timestamp — **only if the signing
+   `WinUpdateAll/` with an RFC 3161 timestamp, **only if the signing
    secrets are set**. Without them the step is skipped with a warning in
    the job summary. Signing is all or nothing: if any file does not end up
    with a `Valid` signature, the job stops before packaging and publishing.
 4. Zips the `WinUpdateAll` module folder and creates a GitHub Release
    for the tag with the zip and the matching `## [x.y.z]` CHANGELOG
    section as notes.
-5. Runs `Publish-Module` to the PowerShell Gallery — **only if
+5. Runs `Publish-Module` to the PowerShell Gallery, **only if
    `PSGALLERY_API_KEY` is set**. Without it the step is skipped with a
    warning in the job summary. If that version is already on the Gallery
    (a re-run of the same tag), publishing is skipped with a warning.

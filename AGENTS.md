@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Conventions for any coding agent working in this repository.
+Conventions for contributors working in this repository.
 
 ## Compatibility
 
@@ -40,3 +40,10 @@ Conventions for any coding agent working in this repository.
 The module reproduces a field-tested reference script. Where the reference is
 wrong, do not silently change the behaviour: keep parity and report the
 deviation in the final report instead.
+
+## Commits and text
+
+- Conventional Commits, small and focused. No trailers in commit messages
+  (no `Co-Authored-By`, no "Generated with" lines) and no tool or assistant
+  references in commits, pull requests or files.
+- No em-dash (U+2014) in any text: use a colon, comma or parentheses.
