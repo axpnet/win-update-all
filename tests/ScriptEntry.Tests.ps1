@@ -24,6 +24,14 @@ Describe 'WinUpdateAll.ps1 script entry point' {
         $inner | Should -Match 'exit'
     }
 
+    It 'forwards -Confirm by value so a bound -Confirm:$false stays off' {
+        foreach ($f in @($script:entryRoot, $script:entryInner)) {
+            $src = Get-Content -LiteralPath $f -Raw
+            $src | Should -Match "PSBoundParameters\['Confirm'\]"
+            $src | Should -Not -Match "ContainsKey\('Confirm'\)"
+        }
+    }
+
     It 'release workflow packages the whole module folder' {
         $wf = Get-Content -LiteralPath (Join-Path $script:repoRoot '.github\workflows\release.yml') -Raw
         $wf | Should -Match 'Compress-Archive -Path \./WinUpdateAll'

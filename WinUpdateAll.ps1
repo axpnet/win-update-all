@@ -42,6 +42,8 @@ foreach ($kv in $PSBoundParameters.GetEnumerator()) {
 # forward the preference state explicitly. $WhatIfPreference is a plain
 # bool when set session-wide, so cast instead of .IsPresent.
 $forward['WhatIf']  = [System.Management.Automation.SwitchParameter]([bool]$WhatIfPreference)
-$forward['Confirm'] = [System.Management.Automation.SwitchParameter]($PSBoundParameters.ContainsKey('Confirm'))
+# Check the value, not ContainsKey: -Confirm:$false still shows up in
+# $PSBoundParameters but must not re-enable confirmation downstream.
+$forward['Confirm'] = [System.Management.Automation.SwitchParameter]([bool]$PSBoundParameters['Confirm'])
 
 & $entry @forward

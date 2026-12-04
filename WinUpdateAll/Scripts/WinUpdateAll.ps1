@@ -61,7 +61,9 @@ try {
     # forward the preference state explicitly. $WhatIfPreference is a
     # plain bool when set session-wide, so cast instead of .IsPresent.
     $invokeArgs['WhatIf']  = [System.Management.Automation.SwitchParameter]([bool]$WhatIfPreference)
-    $invokeArgs['Confirm'] = [System.Management.Automation.SwitchParameter]($PSBoundParameters.ContainsKey('Confirm'))
+    # Check the value, not ContainsKey: an upstream wrapper may bind
+    # -Confirm:$false, which still shows up in $PSBoundParameters.
+    $invokeArgs['Confirm'] = [System.Management.Automation.SwitchParameter]([bool]$PSBoundParameters['Confirm'])
 
     $result = Invoke-WinUpdateAll @invokeArgs
 }
