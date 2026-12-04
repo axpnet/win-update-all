@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Configuration saved to {0}'
     'Config.ClearedFmt'       = 'Configuration removed: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: would delete {0}.'
+    'Config.Action.Write'     = 'write the configuration file'
+    'Config.Action.Clear'     = 'delete the configuration file'
     'Config.UnknownKeysFmt'   = 'Unknown configuration keys: {0}. Allowed keys: {1}'
     'Config.InvalidJsonFmt'   = 'Configuration file is not valid JSON: {0}'
     'Config.PathFmt'          = 'Config file: {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Scheduled task "{0}" not found.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: would register scheduled task "{0}" with action: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: would remove scheduled task "{0}".'
+    'Task.Action.Register'    = 'register the scheduled task'
+    'Task.Action.Unregister'  = 'remove the scheduled task'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Shortcut created: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: would create shortcut "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'create the shortcut'
 
     # Run history
     'History.NoneFmt'         = 'No reports found in {0}.'

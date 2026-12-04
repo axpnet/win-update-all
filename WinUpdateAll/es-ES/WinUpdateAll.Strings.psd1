@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Configuración guardada en {0}'
     'Config.ClearedFmt'       = 'Configuración eliminada: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: eliminaría {0}.'
+    'Config.Action.Write'     = 'escribir el archivo de configuración'
+    'Config.Action.Clear'     = 'eliminar el archivo de configuración'
     'Config.UnknownKeysFmt'   = 'Claves de configuración desconocidas: {0}. Claves permitidas: {1}'
     'Config.InvalidJsonFmt'   = 'El archivo de configuración no es JSON válido: {0}'
     'Config.PathFmt'          = 'Archivo de configuración: {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Tarea programada "{0}" no encontrada.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: registraría la tarea programada "{0}" con la acción: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: eliminaría la tarea programada "{0}".'
+    'Task.Action.Register'    = 'registrar la tarea programada'
+    'Task.Action.Unregister'  = 'eliminar la tarea programada'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Acceso directo creado: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: crearía el acceso directo "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'crear el acceso directo'
 
     # Run history
     'History.NoneFmt'         = 'No se encontraron informes en {0}.'

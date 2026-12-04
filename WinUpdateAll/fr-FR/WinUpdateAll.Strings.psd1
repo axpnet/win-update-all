@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Configuration enregistrée dans {0}'
     'Config.ClearedFmt'       = 'Configuration supprimée : {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf : supprimerait {0}.'
+    'Config.Action.Write'     = 'écrire le fichier de configuration'
+    'Config.Action.Clear'     = 'supprimer le fichier de configuration'
     'Config.UnknownKeysFmt'   = 'Clés de configuration inconnues : {0}. Clés autorisées : {1}'
     'Config.InvalidJsonFmt'   = 'Le fichier de configuration n''est pas un JSON valide : {0}'
     'Config.PathFmt'          = 'Fichier de configuration : {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Tâche planifiée "{0}" introuvable.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf : enregistrerait la tâche planifiée "{0}" avec l''action : {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf : supprimerait la tâche planifiée "{0}".'
+    'Task.Action.Register'    = 'enregistrer la tâche planifiée'
+    'Task.Action.Unregister'  = 'supprimer la tâche planifiée'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Raccourci créé : {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf : créerait le raccourci "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'créer le raccourci'
 
     # Run history
     'History.NoneFmt'         = 'Aucun rapport trouvé dans {0}.'

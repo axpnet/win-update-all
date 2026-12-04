@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Configurazione salvata in {0}'
     'Config.ClearedFmt'       = 'Configurazione rimossa: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: eliminerei {0}.'
+    'Config.Action.Write'     = 'scrivere il file di configurazione'
+    'Config.Action.Clear'     = 'cancellare il file di configurazione'
     'Config.UnknownKeysFmt'   = 'Chiavi di configurazione sconosciute: {0}. Chiavi ammesse: {1}'
     'Config.InvalidJsonFmt'   = 'Il file di configurazione non è JSON valido: {0}'
     'Config.PathFmt'          = 'File di configurazione: {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Attività pianificata "{0}" non trovata.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: registrerei l''attività pianificata "{0}" con azione: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: rimuoverei l''attività pianificata "{0}".'
+    'Task.Action.Register'    = 'registrare l''attività pianificata'
+    'Task.Action.Unregister'  = 'rimuovere l''attività pianificata'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Collegamento creato: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: creerei il collegamento "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'creare il collegamento'
 
     # Run history
     'History.NoneFmt'         = 'Nessun report trovato in {0}.'

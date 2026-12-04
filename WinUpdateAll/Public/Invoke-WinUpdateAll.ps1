@@ -190,7 +190,10 @@ function Invoke-WinUpdateAll {
     }
     $cfgRetention  = if ($cfg) { $cfg['logRetention'] } else { $null }
     $retention     = Resolve-WinUpdateAllLogRetention -Value $cfgRetention
-    $whatIf        = $WhatIfPreference.IsPresent
+    # $WhatIfPreference is a plain bool when set session-wide ($true), not a
+    # SwitchParameter: .IsPresent would read $null and the run would go ahead
+    # for real. Cast to bool so both forms count.
+    $whatIf        = [bool]$WhatIfPreference
 
     # ------------------------------------------------------------- elevation ---
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

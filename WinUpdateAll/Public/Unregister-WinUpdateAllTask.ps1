@@ -22,7 +22,7 @@ function Unregister-WinUpdateAllTask {
         Write-Warn ($script:Strings['Task.NotFoundFmt'] -f $TaskName)
         return
     }
-    if ($WhatIfPreference.IsPresent) {
+    if (-not $PSCmdlet.ShouldProcess($TaskName, $script:Strings['Task.Action.Unregister'])) {
         Write-Info ($script:Strings['Task.WhatIfUnregisterFmt'] -f $TaskName)
         return
     }

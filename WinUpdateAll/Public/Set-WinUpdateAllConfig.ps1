@@ -71,7 +71,7 @@ function Set-WinUpdateAllConfig {
     $path = Get-WinUpdateAllConfigPath
 
     if ($Clear) {
-        if ($WhatIfPreference.IsPresent) {
+        if (-not $PSCmdlet.ShouldProcess($path, $script:Strings['Config.Action.Clear'])) {
             Write-Info ($script:Strings['Config.WhatIfClearFmt'] -f $path)
             return
         }
@@ -114,7 +114,7 @@ function Set-WinUpdateAllConfig {
     }
 
     $json = $cfg | ConvertTo-Json -Depth 4
-    if ($WhatIfPreference.IsPresent) {
+    if (-not $PSCmdlet.ShouldProcess($path, $script:Strings['Config.Action.Write'])) {
         Write-Host $json
         return
     }

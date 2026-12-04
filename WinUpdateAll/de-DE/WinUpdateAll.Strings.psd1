@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Konfiguration gespeichert unter {0}'
     'Config.ClearedFmt'       = 'Konfiguration entfernt: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: würde {0} löschen.'
+    'Config.Action.Write'     = 'die Konfigurationsdatei schreiben'
+    'Config.Action.Clear'     = 'die Konfigurationsdatei löschen'
     'Config.UnknownKeysFmt'   = 'Unbekannte Konfigurationsschlüssel: {0}. Erlaubte Schlüssel: {1}'
     'Config.InvalidJsonFmt'   = 'Die Konfigurationsdatei ist kein gültiges JSON: {0}'
     'Config.PathFmt'          = 'Konfigurationsdatei: {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Geplante Aufgabe "{0}" nicht gefunden.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: würde geplante Aufgabe "{0}" mit Aktion registrieren: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: würde geplante Aufgabe "{0}" entfernen.'
+    'Task.Action.Register'    = 'die geplante Aufgabe registrieren'
+    'Task.Action.Unregister'  = 'die geplante Aufgabe entfernen'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Verknüpfung erstellt: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: würde Verknüpfung "{0}" -> {1} {2} erstellen'
+    'Shortcut.Action.Create'  = 'die Verknüpfung erstellen'
 
     # Run history
     'History.NoneFmt'         = 'Keine Berichte in {0} gefunden.'

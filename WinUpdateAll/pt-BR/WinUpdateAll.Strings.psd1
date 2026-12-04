@@ -233,6 +233,8 @@
     'Config.SavedFmt'         = 'Configuração salva em {0}'
     'Config.ClearedFmt'       = 'Configuração removida: {0}'
     'Config.WhatIfClearFmt'   = 'WhatIf: excluiria {0}.'
+    'Config.Action.Write'     = 'gravar o arquivo de configuração'
+    'Config.Action.Clear'     = 'excluir o arquivo de configuração'
     'Config.UnknownKeysFmt'   = 'Chaves de configuração desconhecidas: {0}. Chaves permitidas: {1}'
     'Config.InvalidJsonFmt'   = 'O arquivo de configuração não é JSON válido: {0}'
     'Config.PathFmt'          = 'Arquivo de configuração: {0}'
@@ -249,10 +251,13 @@
     'Task.NotFoundFmt'        = 'Tarefa agendada "{0}" não encontrada.'
     'Task.WhatIfRegisterFmt'  = 'WhatIf: registraria a tarefa agendada "{0}" com a ação: {1}'
     'Task.WhatIfUnregisterFmt' = 'WhatIf: removeria a tarefa agendada "{0}".'
+    'Task.Action.Register'    = 'registrar a tarefa agendada'
+    'Task.Action.Unregister'  = 'remover a tarefa agendada'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Atalho criado: {0}'
     'Shortcut.WhatIfFmt'      = 'WhatIf: criaria o atalho "{0}" -> {1} {2}'
+    'Shortcut.Action.Create'  = 'criar o atalho'
 
     # Run history
     'History.NoneFmt'         = 'Nenhum relatório encontrado em {0}.'
