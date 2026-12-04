@@ -228,7 +228,7 @@
     'SelfTest.Check.Encoding' = 'Codificação de saída da tarefa'
 
     # Language override
-    'Language.FallbackFmt'    = 'Idioma "{0}" indisponível: usando en-US.'
+    'Language.FallbackFmt'    = 'Idioma "{0}" indisponível: usando {1}.'
 
     # Configuration file
     'Config.SavedFmt'         = 'Configuração salva em {0}'

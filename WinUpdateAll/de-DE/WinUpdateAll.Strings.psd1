@@ -228,7 +228,7 @@
     'SelfTest.Check.Encoding' = 'Job-Ausgabekodierung'
 
     # Language override
-    'Language.FallbackFmt'    = 'Sprache "{0}" nicht verfügbar: Rückfall auf en-US.'
+    'Language.FallbackFmt'    = 'Sprache "{0}" nicht verfügbar: Rückfall auf {1}.'
 
     # Configuration file
     'Config.SavedFmt'         = 'Konfiguration gespeichert unter {0}'
