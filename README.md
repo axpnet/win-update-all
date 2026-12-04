@@ -324,6 +324,9 @@ full data-handling notes.
 - The Windows Update install re-reads the update list inside the job and
   installs by UpdateID, so the selection does not go stale between search and
   install.
+- For a real install, winget is run with package/source agreement flags and
+  the Windows Update installer accepts EULAs for selected updates. Review
+  `-CheckOnly`/`-WhatIf` output before an unattended `-Auto` run.
 - `-Auto` bypasses the winget and Windows Update confirmation prompts, but it
   still requires elevation for a real run and never reboots by itself.
 - Interactive runs may ask before rebooting; the reboot prompt defaults to
