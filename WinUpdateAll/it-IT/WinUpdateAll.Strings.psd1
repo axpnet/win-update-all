@@ -95,6 +95,10 @@
     'Winget.ReportWhatIfFmt'  = '{0} verrebbero aggiornati (WhatIf)'
     'Winget.ReportUpdatedFmt' = '{0}/{1} aggiornati'
     'Winget.ReportSkippedFmt' = '{0} disponibili (saltati)'
+    'Winget.BackendFmt'       = 'backend winget: {0}'
+    'Winget.BackendFallbackFmt' = 'il backend client di winget non ha funzionato ({0}); uso il parsing testuale.'
+    'Winget.ClientMissing'    = 'Modulo Microsoft.WinGet.Client non installato'
+    'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Saltato su richiesta (-SkipStore).'
@@ -232,6 +236,7 @@
     'Config.UnknownKeysFmt'   = 'Chiavi di configurazione sconosciute: {0}. Chiavi ammesse: {1}'
     'Config.InvalidJsonFmt'   = 'Il file di configurazione non è JSON valido: {0}'
     'Config.PathFmt'          = 'File di configurazione: {0}'
+    'Config.InvalidWingetBackendFmt' = 'Valore wingetBackend non valido "{0}" nella configurazione; uso "auto".'
 
     # Reports
     'Report.WrittenFmt'       = 'Report scritto: {0}'

@@ -78,8 +78,8 @@ Describe 'Invoke-WingetPhase leftover reporting' {
                 }
             }
             Mock Get-WingetUpgradable {
-                param($Source, $Exclude)
-                $null = $Source, $Exclude
+                param($Source, $Exclude, $Backend)
+                $null = $Source, $Exclude, $Backend
                 [pscustomobject]@{
                     Lines = @('header', 'sep')
                     Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
@@ -107,8 +107,8 @@ Describe 'Invoke-WingetPhase leftover reporting' {
                     TimedOut = $false; Error = $null; Seconds = 1 }
             }
             Mock Get-WingetUpgradable {
-                param($Source, $Exclude)
-                $null = $Source, $Exclude
+                param($Source, $Exclude, $Backend)
+                $null = $Source, $Exclude, $Backend
                 [pscustomobject]@{
                     Lines = @('header', 'sep')
                     Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
@@ -136,8 +136,8 @@ Describe 'Invoke-WingetPhase leftover reporting' {
                     Output = @('ok'); Status = @(); TimedOut = $false; Error = $null; Seconds = 0 }
             }
             Mock Get-WingetUpgradable {
-                param($Source, $Exclude)
-                $null = $Source, $Exclude
+                param($Source, $Exclude, $Backend)
+                $null = $Source, $Exclude, $Backend
                 [pscustomobject]@{
                     Lines = @('header', 'sep')
                     Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })

@@ -84,6 +84,14 @@ function Invoke-WinUpdateAll {
         UI culture override (for example 'it-IT', 'de-DE'). Unknown values
         fall back to en-US. Also settable via the "language" config key.
 
+    .PARAMETER WingetBackend
+        How the winget scan lists upgradable packages: 'auto' (default)
+        uses the structured Microsoft.WinGet.Client module when installed
+        and falls back to parsing winget's text output; 'client' and
+        'text' force one side but still fall back rather than fail. The
+        actual install always goes through winget.exe. Also settable via
+        the "wingetBackend" config key.
+
     .EXAMPLE
         Invoke-WinUpdateAll
         Checks for updates and asks for confirmation before installing.
@@ -128,7 +136,9 @@ function Invoke-WinUpdateAll {
         [string[]]$Exclude,
         [string]$ReportPath,
         [switch]$Quiet,
-        [string]$Language
+        [string]$Language,
+        [ValidateSet('auto', 'client', 'text')]
+        [string]$WingetBackend
     )
 
     # ------------------------------------------------------------- config ---
@@ -156,6 +166,13 @@ function Invoke-WinUpdateAll {
                      elseif ($cfg) { [bool]$cfg['skipStore'] } else { $false }
     $effSkipDef    = if ($PSBoundParameters.ContainsKey('SkipDefender')) { [bool]$SkipDefender }
                      elseif ($cfg) { [bool]$cfg['skipDefender'] } else { $false }
+    $effWingetBackend = if ($PSBoundParameters.ContainsKey('WingetBackend')) { $WingetBackend }
+                        elseif ($cfg -and $cfg['wingetBackend']) { [string]$cfg['wingetBackend'] }
+                        else { 'auto' }
+    if ($effWingetBackend -notin @('auto', 'client', 'text')) {
+        Write-Warn ($script:Strings['Config.InvalidWingetBackendFmt'] -f $effWingetBackend)
+        $effWingetBackend = 'auto'
+    }
     $retention     = if ($cfg -and $cfg['logRetention'] -is [int] -and $cfg['logRetention'] -ge 1) {
                           [int]$cfg['logRetention'] } else { 15 }
     $whatIf        = $WhatIfPreference.IsPresent
@@ -231,7 +248,7 @@ function Invoke-WinUpdateAll {
     }
 
     Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
-                              -WhatIf:$whatIf -Exclude $effExclude
+                              -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
     Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
     Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
                               -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
@@ -286,8 +303,14 @@ function Invoke-WinUpdateAll {
     $wingetPkgs = @()
     $wuEntries  = @()
     $defender   = $null
-    if ($script:PhaseData['Winget'] -and $script:PhaseData['Winget'].PSObject.Properties['Packages']) {
-        $wingetPkgs = @($script:PhaseData['Winget'].Packages)
+    $wingetBackendUsed = $null
+    if ($script:PhaseData['Winget']) {
+        if ($script:PhaseData['Winget'].PSObject.Properties['Packages']) {
+            $wingetPkgs = @($script:PhaseData['Winget'].Packages)
+        }
+        if ($script:PhaseData['Winget'].PSObject.Properties['Backend']) {
+            $wingetBackendUsed = $script:PhaseData['Winget'].Backend
+        }
     }
     if ($script:PhaseData['WindowsUpdate'] -and
         $script:PhaseData['WindowsUpdate'].PSObject.Properties['Entries']) {
@@ -306,6 +329,7 @@ function Invoke-WinUpdateAll {
         PowerShellVersion  = $PSVersionTable.PSVersion.ToString()
         Phases             = $phaseObj
         WingetPackages     = $wingetPkgs
+        WingetBackend      = $wingetBackendUsed
         WindowsUpdates     = $wuEntries
         Defender           = $defender
         Reboot             = [pscustomobject]@{

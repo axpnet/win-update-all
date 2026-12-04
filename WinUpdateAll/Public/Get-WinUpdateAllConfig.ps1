@@ -40,6 +40,7 @@ function Get-WinUpdateAllConfig {
             skipDefender          = $false
             logRetention          = 15
             language              = $null
+            wingetBackend         = 'auto'
         }
     }
     return [pscustomobject]@{
@@ -52,5 +53,6 @@ function Get-WinUpdateAllConfig {
         SkipDefender           = [bool]$cfg['skipDefender']
         LogRetention           = [int]$cfg['logRetention']
         Language               = $cfg['language']
+        WingetBackend          = $cfg['wingetBackend']
     }
 }

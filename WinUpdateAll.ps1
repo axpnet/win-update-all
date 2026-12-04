@@ -29,7 +29,9 @@ param(
     [string[]]$Exclude,
     [string]$ReportPath,
     [switch]$Quiet,
-    [string]$Language
+    [string]$Language,
+    [ValidateSet('auto', 'client', 'text')]
+    [string]$WingetBackend
 )
 
 $ErrorActionPreference = 'Stop'

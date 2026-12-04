@@ -6,20 +6,22 @@ function Invoke-WingetPhase {
         [switch]$Auto,
         [switch]$SkipWinget,
         [switch]$WhatIf,
-        [string[]]$Exclude = @()
+        [string[]]$Exclude = @(),
+        [ValidateSet('auto', 'client', 'text')]
+        [string]$WingetBackend = 'auto'
     )
     Write-Section $script:Strings['Section.Winget']
     $pkgResults = New-Object System.Collections.ArrayList
     if ($SkipWinget) {
         Write-Warn $script:Strings['Winget.Skipped']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.Skipped']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'skipped'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'skipped'; Backend = $null; Packages = @() }
         return
     }
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
         Write-Err $script:Strings['Winget.Missing']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Winget.Missing']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'failed'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'failed'; Backend = $null; Packages = @() }
         $script:RunFailed = $true
         return
     }
@@ -34,8 +36,9 @@ function Invoke-WingetPhase {
     }
 
     Write-Step $script:Strings['Winget.Searching']
-    $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude
+    $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude -Backend $WingetBackend
     $before = @($scan.Rows)
+    Write-Info ($script:Strings['Winget.BackendFmt'] -f $scan.Backend)
 
     Write-Info ''
     $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
@@ -45,7 +48,7 @@ function Invoke-WingetPhase {
     if ($before.Count -eq 0) {
         Write-Ok $script:Strings['Winget.None']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.UpToDate']
-        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Packages = @() }
+        $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Backend = $scan.Backend; Packages = @() }
         return
     }
 
@@ -60,7 +63,7 @@ function Invoke-WingetPhase {
         $script:Report[$script:Strings['Report.AppWinget']] =
             $script:Strings['Winget.ReportWhatIfFmt'] -f $before.Count
         $script:PhaseData['Winget'] = [pscustomobject]@{
-            Status = 'what-if'; Packages = @($pkgResults.ToArray()) }
+            Status = 'what-if'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
         return
     }
 
@@ -73,7 +76,7 @@ function Invoke-WingetPhase {
                 Id = $p.Id; Name = $p.Name; From = $p.From; To = $p.To; Result = 'skipped' })
         }
         $script:PhaseData['Winget'] = [pscustomobject]@{
-            Status = 'skipped'; Packages = @($pkgResults.ToArray()) }
+            Status = 'skipped'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
         return
     }
 
@@ -95,7 +98,7 @@ function Invoke-WingetPhase {
     # localized. Re-verify what is actually left behind instead.
     Write-Info ''
     Write-Step $script:Strings['Winget.Recheck']
-    $stillIds = @((Get-WingetUpgradable -Source 'winget' -Exclude $Exclude).Rows.Id)
+    $stillIds = @((Get-WingetUpgradable -Source 'winget' -Exclude $Exclude -Backend $WingetBackend).Rows.Id)
     $left     = @($before | Where-Object { $stillIds -contains $_.Id })
     $doneN    = $before.Count - $left.Count
 
@@ -137,5 +140,5 @@ function Invoke-WingetPhase {
     $script:Report[$script:Strings['Report.AppWinget']] =
         $script:Strings['Winget.ReportUpdatedFmt'] -f $doneN, $before.Count
     $script:PhaseData['Winget'] = [pscustomobject]@{
-        Status = 'done'; Packages = @($pkgResults.ToArray()) }
+        Status = 'done'; Backend = $scan.Backend; Packages = @($pkgResults.ToArray()) }
 }
