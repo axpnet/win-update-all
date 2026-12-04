@@ -46,6 +46,10 @@
                 <Label>WuInstallRunning</Label>
                 <ScriptBlock>$_.WuInstallRunning</ScriptBlock>
               </ListItem>
+              <ListItem>
+                <Label>ServicingProcessActive</Label>
+                <ScriptBlock>$(if ($null -eq $_.ServicingProcessActive) { '' } else { $_.ServicingProcessActive })</ScriptBlock>
+              </ListItem>
             </ListItems>
           </ListEntry>
         </ListEntries>

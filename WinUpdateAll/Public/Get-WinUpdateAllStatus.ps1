@@ -101,12 +101,16 @@ function Get-WinUpdateAllStatus {
     }
     catch { }
 
-    # A Windows Update install in progress shows up as TiWorker or a busy
-    # update engine; UsoClient is only the scan trigger, not counted.
-    $wuRunning = $false
+    # A Windows Update install in progress is reported by
+    # IUpdateInstaller.IsBusy: $true/$false, or $null when the COM API
+    # cannot be queried (unknown, not a guess). The TiWorker /
+    # TrustedInstaller processes stay alive while idle, so they are only
+    # an advisory signal, never proof of an install.
+    $wuRunning = Get-WuInstallBusy
+    $servicingActive = $false
     try {
         $procs = @(Get-Process -Name 'TiWorker','TrustedInstaller' -ErrorAction SilentlyContinue)
-        $wuRunning = ($procs.Count -gt 0)
+        $servicingActive = ($procs.Count -gt 0)
     }
     catch { }
 
@@ -125,6 +129,7 @@ function Get-WinUpdateAllStatus {
         WingetVersion            = $wingetVersion
         SystemDrive              = $disk
         WuInstallRunning         = $wuRunning
+        ServicingProcessActive   = $servicingActive
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.Status')
     return $result
