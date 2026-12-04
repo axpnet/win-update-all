@@ -10,6 +10,14 @@ function Register-WinUpdateAllTask {
         are never enabled unless you pass -IncludeFeatureUpdates
         explicitly.
 
+        The task uses -LogonType Interactive: it runs only while you are
+        logged on and never stores a password. If the machine reboots or
+        nobody is logged on at the scheduled time, the run is skipped.
+        Running whether or not someone is logged on would mean registering
+        the task as SYSTEM (or with a stored credential); that is a
+        deliberate non-default because it widens what unattended code can
+        touch.
+
         Test the registration with -WhatIf first; nothing is created then.
 
     .PARAMETER TaskName

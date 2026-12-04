@@ -157,6 +157,12 @@ Unregister-WinUpdateAllTask -TaskName 'WinUpdateAll Nightly' -WhatIf
 `-IncludeFeatureUpdates` exists but is off by default on purpose: a
 scheduled feature update takes tens of minutes.
 
+The task is registered with `-LogonType Interactive`: it runs only while
+you are logged on and no password is stored. If the PC reboots or nobody
+is logged on at the scheduled time, the run is skipped. Running whether
+or not someone is logged on (for example as `SYSTEM`) is possible but a
+deliberate non-default: it widens what unattended code can touch.
+
 ### New-WinUpdateAllShortcut
 
 Desktop shortcut that launches the module command interactively, elevated

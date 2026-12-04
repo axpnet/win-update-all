@@ -66,6 +66,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console writers (`Write-Section`, `Write-Step`, `Write-Ok`, `Write-Warn`,
   `Write-Err`) route through a quiet-aware `Write-Ui`.
 
+### Fixed
+
+- `Get-WinUpdateAllStatus` reported a years-old "last successful install":
+  `QueryHistory` returns entries newest first, but the code read the
+  oldest page. It now queries the newest entries and picks the first
+  succeeded install via `Select-LastSuccessfulInstall`.
+- RunResult `Started`/`Ended` are ISO 8601 strings, so the JSON report is
+  identical under Windows PowerShell 5.1 and PowerShell 7; the HTML report
+  prints them as `yyyy-MM-dd HH:mm:ss` and `Get-WinUpdateAllHistory` reads
+  reports written by both shells (ISO strings, `\/Date()\/` strings and
+  the legacy `{ value, DisplayHint, DateTime }` shape).
+- The HTML report labels are localized through the string tables and the
+  page carries `<html lang="...">` for the active culture.
+- `Invoke-Watched` `::` status lines and heartbeats are indented like the
+  rest of the console output.
+- `Get-WinUpdateAllStatus` ships a `.format.ps1xml` so the nested
+  PendingReboot/Defender/SystemDrive objects render readably; the returned
+  object is unchanged.
+
 ### Added (earlier on this branch)
 
 - Initial module skeleton: `Invoke-WinUpdateAll` public command with the same

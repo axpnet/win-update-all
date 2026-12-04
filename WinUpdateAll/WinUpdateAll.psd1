@@ -17,6 +17,7 @@
         'New-WinUpdateAllShortcut',
         'Get-WinUpdateAllHistory'
     )
+    FormatsToProcess      = @('WinUpdateAll.Status.Format.ps1xml')
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>WinUpdateAll.Status</Name>
+      <ViewSelectedBy>
+        <TypeName>WinUpdateAll.Status</TypeName>
+      </ViewSelectedBy>
+      <ListControl>
+        <ListEntries>
+          <ListEntry>
+            <ListItems>
+              <ListItem>
+                <Label>CheckedAt</Label>
+                <ScriptBlock>$_.CheckedAt</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>Machine</Label>
+                <ScriptBlock>$_.Machine</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>PendingReboot</Label>
+                <ScriptBlock>if ($null -eq $_.PendingReboot) { '' } else { 'Required=' + $_.PendingReboot.Required + '; Blocking=' + (@($_.PendingReboot.Blocking) -join ', ') + '; Advisory=' + (@($_.PendingReboot.Advisory) -join ', ') }</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>WindowsUpdateService</Label>
+                <ScriptBlock>$_.WindowsUpdateService</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>LastSuccessfulWuInstall</Label>
+                <ScriptBlock>$_.LastSuccessfulWuInstall</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>Defender</Label>
+                <ScriptBlock>if ($null -eq $_.Defender) { 'unavailable' } elseif ($null -eq $_.Defender.LastUpdated) { 'sig ' + $_.Defender.SignatureVersion } else { 'sig ' + $_.Defender.SignatureVersion + ', updated ' + $_.Defender.LastUpdated.ToString('yyyy-MM-dd HH:mm') + ', age ' + $_.Defender.AgeDays + 'd' }</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>WingetVersion</Label>
+                <ScriptBlock>$_.WingetVersion</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>SystemDrive</Label>
+                <ScriptBlock>if ($null -eq $_.SystemDrive) { '' } else { $_.SystemDrive.Drive + ' ' + $_.SystemDrive.FreeGB + ' GB free of ' + $_.SystemDrive.SizeGB + ' GB (' + $_.SystemDrive.FreePct + '% free)' }</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>WuInstallRunning</Label>
+                <ScriptBlock>$_.WuInstallRunning</ScriptBlock>
+              </ListItem>
+            </ListItems>
+          </ListEntry>
+        </ListEntries>
+      </ListControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>

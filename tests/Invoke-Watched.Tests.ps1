@@ -48,6 +48,34 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'indents :: status lines and heartbeats like the phase output' {
+        InModuleScope WinUpdateAll {
+            $savedStrings = $script:Strings
+            $script:Quiet = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            try {
+                Set-WinUpdateAllCulture -Culture 'en-US'
+                $null = Invoke-Watched -Label 'indent job' -HeartbeatSeconds 1 -Work {
+                    Start-Sleep -Seconds 2
+                    '::hello status'
+                    'done'
+                }
+                $lines = @($script:QuietBuffer | Where-Object { $_ })
+                $lines | Should -Contain '       hello status'
+                $beats = @($lines | Where-Object { $_ -match 'running for' })
+                $beats.Count | Should -BeGreaterThan 0
+                foreach ($b in $beats) {
+                    $b.StartsWith('       ') | Should -BeTrue -Because "heartbeat not indented: '$b'"
+                }
+            }
+            finally {
+                $script:Quiet = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+                $script:Strings = $savedStrings
+            }
+        }
+    }
+
     It 'keeps accented characters in job output' {
         InModuleScope WinUpdateAll {
             # winget writes UTF-8; a job that starts in OEM decodes it badly.

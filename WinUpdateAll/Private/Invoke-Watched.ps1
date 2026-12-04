@@ -16,7 +16,8 @@ function Invoke-Watched {
         [Parameter(Mandatory = $true)][string]$Label,
         [Parameter(Mandatory = $true)][scriptblock]$Work,
         [object[]]$ArgumentList = @(),
-        [double]$LimitMinutes = 0   # fractional, so -SelfTest can exercise the timeout in seconds
+        [double]$LimitMinutes = 0,  # fractional, so -SelfTest can exercise the timeout in seconds
+        [double]$HeartbeatSeconds = 15
     )
     $results  = New-Object System.Collections.ArrayList
     $status   = New-Object System.Collections.ArrayList
@@ -36,12 +37,12 @@ function Invoke-Watched {
         return [pscustomobject]@{ Output = @(); Status = @(); TimedOut = $false; Error = $_.Exception.Message; Seconds = 0 }
     }
     $sw   = [Diagnostics.Stopwatch]::StartNew()
-    $next = 15
+    $next = $HeartbeatSeconds
     while ($true) {
         foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
             if (($item -is [string]) -and $item.StartsWith('::')) {
                 $line = $item.Substring(2)
-                Write-Info $line
+                Write-Info ("       " + $line)
                 [void]$status.Add($line)
             }
             elseif ($null -ne $item) {
@@ -50,7 +51,7 @@ function Invoke-Watched {
         }
         if ($job.State -ne 'Running') { break }
         if ($sw.Elapsed.TotalSeconds -ge $next) {
-            Write-Info ($script:Strings['Job.Heartbeat'] -f $Label, $sw.Elapsed)
+            Write-Info ("       " + ($script:Strings['Job.Heartbeat'] -f $Label, $sw.Elapsed))
             # dense at first, then sparse: a long install must not fill the
             # window and the log with heartbeats
             $next += if ($sw.Elapsed.TotalMinutes -lt 2) { 15 } else { 60 }
@@ -66,7 +67,7 @@ function Invoke-Watched {
         foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
             if (($item -is [string]) -and $item.StartsWith('::')) {
                 $line = $item.Substring(2)
-                Write-Info $line
+                Write-Info ("       " + $line)
                 [void]$status.Add($line)
             }
             elseif ($null -ne $item) {
