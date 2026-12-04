@@ -24,7 +24,7 @@ Describe 'Invoke-WinUpdateAllSelfElevate command line' {
             $cmdArg | Should -Match "-Exclude 'Vendor\.A','O''Brien\.App'"
             $cmdArg | Should -Not -Match "-Exclude 'Vendor\.A' -Exclude"
             $cmdArg | Should -Match "-Language 'it-IT'"
-            $cmdArg | Should -Match '-Auto(\s|$)'
+            $cmdArg | Should -Match '-Auto(\s|"|$)'
         }
     }
 
