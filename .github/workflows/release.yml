@@ -16,10 +16,11 @@ jobs:
   release:
     name: Test, sign, package, publish
     runs-on: windows-latest
+    # Only booleans at job level: each secret value is passed to the single
+    # step that needs it, never to checkout or the test steps.
     env:
-      SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
-      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
-      PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+      HAS_SIGNING: ${{ secrets.SIGNING_CERT_PFX_BASE64 != '' && secrets.SIGNING_CERT_PASSWORD != '' }}
+      HAS_GALLERY: ${{ secrets.PSGALLERY_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -63,32 +64,41 @@ jobs:
           Write-Host "Tag '${{ github.ref_name }}' matches ModuleVersion $($manifest.ModuleVersion)"
 
       - name: Authenticode sign module files
-        if: ${{ env.SIGNING_CERT_PFX_BASE64 != '' && env.SIGNING_CERT_PASSWORD != '' }}
+        if: ${{ env.HAS_SIGNING == 'true' }}
         shell: pwsh
+        env:
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
         run: |
+          # A signed release is all or nothing: any file without a Valid
+          # signature fails the job before anything is packaged or published.
           $pfxPath = Join-Path $env:RUNNER_TEMP 'winupdateall-signing.pfx'
           try {
             [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64))
             $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:SIGNING_CERT_PASSWORD)
             $files = Get-ChildItem -Path ./WinUpdateAll -Recurse -File -Include '*.ps1','*.psm1','*.psd1','*.ps1xml'
+            $failed = @()
             foreach ($f in $files) {
               try {
                 $sig = Set-AuthenticodeSignature -FilePath $f.FullName -Certificate $cert -TimestampServer 'http://timestamp.digicert.com'
-                if ($sig.Status -ne 'Valid') {
-                  Write-Warning "$($f.Name): signature status $($sig.Status) - $($sig.StatusMessage)"
-                }
+                if ($sig.Status -ne 'Valid') { $failed += "$($f.Name): $($sig.Status) - $($sig.StatusMessage)" }
               }
               catch {
-                Write-Warning "$($f.Name): signing failed - $($_.Exception.Message)"
+                $failed += "$($f.Name): $($_.Exception.Message)"
               }
             }
+            if ($failed.Count) {
+              $failed | ForEach-Object { Write-Host "::error::$_" }
+              throw "Signing failed for $($failed.Count) of $($files.Count) files: release stopped."
+            }
+            Write-Host "Signed $($files.Count) files."
           }
           finally {
             Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
           }
 
       - name: Warn when signing secrets are missing
-        if: ${{ env.SIGNING_CERT_PFX_BASE64 == '' || env.SIGNING_CERT_PASSWORD == '' }}
+        if: ${{ env.HAS_SIGNING != 'true' }}
         shell: pwsh
         run: |
           $msg = 'Authenticode signing skipped: SIGNING_CERT_PFX_BASE64 and/or SIGNING_CERT_PASSWORD secrets are not set.'
@@ -125,14 +135,24 @@ jobs:
             "WinUpdateAll-${{ github.ref_name }}.zip"
 
       - name: Publish to PowerShell Gallery
-        if: ${{ env.PSGALLERY_API_KEY != '' }}
+        if: ${{ env.HAS_GALLERY == 'true' }}
         shell: pwsh
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
         run: |
-          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Publish-Module -Path ./WinUpdateAll -NuGetApiKey $env:PSGALLERY_API_KEY -SkipDuplicate
+          # Publish-Module has no -SkipDuplicate in PowerShellGet 1.x or 2.x:
+          # check the Gallery first so re-running the same tag does not fail.
+          $version = '${{ github.ref_name }}' -replace '^v+', ''
+          if (Find-Module -Name WinUpdateAll -RequiredVersion $version -Repository PSGallery -ErrorAction SilentlyContinue) {
+            Write-Warning "WinUpdateAll $version is already on the PowerShell Gallery: publish skipped."
+          }
+          else {
+            Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+            Publish-Module -Path ./WinUpdateAll -NuGetApiKey $env:PSGALLERY_API_KEY
+          }
 
       - name: Warn when PSGallery key is missing
-        if: ${{ env.PSGALLERY_API_KEY == '' }}
+        if: ${{ env.HAS_GALLERY != 'true' }}
         shell: pwsh
         run: |
           $msg = 'Publish-Module to the PowerShell Gallery skipped: PSGALLERY_API_KEY secret is not set.'

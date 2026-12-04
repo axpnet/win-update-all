@@ -10,16 +10,20 @@ Releases are cut by pushing a tag `v<version>` (for example `v0.1.0`). The
 3. Authenticode-signs every `.ps1`, `.psm1`, `.psd1` and `.ps1xml` under
    `WinUpdateAll/` with an RFC 3161 timestamp — **only if the signing
    secrets are set**. Without them the step is skipped with a warning in
-   the job summary.
+   the job summary. Signing is all or nothing: if any file does not end up
+   with a `Valid` signature, the job stops before packaging and publishing.
 4. Zips the `WinUpdateAll` module folder and creates a GitHub Release
    for the tag with the zip and the matching `## [x.y.z]` CHANGELOG
    section as notes.
 5. Runs `Publish-Module` to the PowerShell Gallery — **only if
    `PSGALLERY_API_KEY` is set**. Without it the step is skipped with a
-   warning in the job summary.
+   warning in the job summary. If that version is already on the Gallery
+   (a re-run of the same tag), publishing is skipped with a warning.
 
-No secret value is ever written to the log: secrets are exposed to the
-steps only through environment variables, which GitHub masks.
+No secret value is ever written to the log. At job level the workflow only
+holds two booleans saying whether the secrets exist; each secret value is
+passed as an environment variable to the one step that uses it (signing or
+publishing), never to checkout or the test steps. GitHub masks them in logs.
 
 ## Secrets
 
