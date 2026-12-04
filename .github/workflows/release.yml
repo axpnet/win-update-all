@@ -1,0 +1,135 @@
+name: Release
+
+# Cuts a GitHub Release (zipped module + changelog section) and publishes
+# to the PowerShell Gallery when the matching secrets exist. Without the
+# secrets the run still produces the release assets and prints a visible
+# warning in the job summary for each skipped step.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, sign, package, publish
+    runs-on: windows-latest
+    env:
+      SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
+      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+      PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pester and PSScriptAnalyzer
+        shell: powershell
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -MinimumVersion 5.0 -Force -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: PSScriptAnalyzer (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Import-Module Pester -MinimumVersion 5.0
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          if ($results) { $results | Format-Table -AutoSize; exit 1 }
+
+      - name: Pester (Windows PowerShell 5.1)
+        shell: powershell
+        run: Invoke-Pester ./tests -Output Detailed
+
+      - name: PSScriptAnalyzer (PowerShell 7)
+        shell: pwsh
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          if ($results) { $results | Format-Table -AutoSize; exit 1 }
+
+      - name: Pester (PowerShell 7)
+        shell: pwsh
+        run: Invoke-Pester ./tests -Output Detailed
+
+      - name: Check tag matches ModuleVersion
+        shell: pwsh
+        run: |
+          $manifest = Import-PowerShellDataFile -Path ./WinUpdateAll/WinUpdateAll.psd1
+          $tagVersion = '${{ github.ref_name }}' -replace '^v+', ''
+          if ($manifest.ModuleVersion -ne $tagVersion) {
+            Write-Error "Tag '${{ github.ref_name }}' does not match ModuleVersion '$($manifest.ModuleVersion)'"
+            exit 1
+          }
+          Write-Host "Tag '${{ github.ref_name }}' matches ModuleVersion $($manifest.ModuleVersion)"
+
+      - name: Authenticode sign module files
+        if: ${{ env.SIGNING_CERT_PFX_BASE64 != '' && env.SIGNING_CERT_PASSWORD != '' }}
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'winupdateall-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64))
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:SIGNING_CERT_PASSWORD)
+            $files = Get-ChildItem -Path ./WinUpdateAll -Recurse -File -Include '*.ps1','*.psm1','*.psd1','*.ps1xml'
+            foreach ($f in $files) {
+              $sig = Set-AuthenticodeSignature -FilePath $f.FullName -Certificate $cert -TimestampServer 'http://timestamp.digicert.com'
+              if ($sig.Status -ne 'Valid') {
+                Write-Warning "$($f.Name): signature status $($sig.Status) - $($sig.StatusMessage)"
+              }
+            }
+          }
+          finally {
+            Remove-Item -LiteralPath $pfxPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Warn when signing secrets are missing
+        if: ${{ env.SIGNING_CERT_PFX_BASE64 == '' || env.SIGNING_CERT_PASSWORD == '' }}
+        shell: pwsh
+        run: |
+          $msg = 'Authenticode signing skipped: SIGNING_CERT_PFX_BASE64 and/or SIGNING_CERT_PASSWORD secrets are not set.'
+          Write-Warning $msg
+          $msg | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Package module zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path ./WinUpdateAll -DestinationPath "WinUpdateAll-${{ github.ref_name }}.zip" -Force
+
+      - name: Extract changelog section
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}' -replace '^v+', ''
+          $md = Get-Content -LiteralPath ./CHANGELOG.md -Raw
+          $pattern = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)"
+          $m = [regex]::Match($md, $pattern)
+          if (-not $m.Success) {
+            Write-Error "No '## [$version]' section found in CHANGELOG.md"
+            exit 1
+          }
+          $notes = "# WinUpdateAll $version`n`n" + $m.Groups[1].Value.Trim() + "`n"
+          [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP 'release-notes.md'), $notes)
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create '${{ github.ref_name }}' `
+            --title 'WinUpdateAll ${{ github.ref_name }}' `
+            --notes-file (Join-Path $env:RUNNER_TEMP 'release-notes.md') `
+            "WinUpdateAll-${{ github.ref_name }}.zip"
+
+      - name: Publish to PowerShell Gallery
+        if: ${{ env.PSGALLERY_API_KEY != '' }}
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Publish-Module -Path ./WinUpdateAll -NuGetApiKey $env:PSGALLERY_API_KEY -SkipDuplicate
+
+      - name: Warn when PSGallery key is missing
+        if: ${{ env.PSGALLERY_API_KEY == '' }}
+        shell: pwsh
+        run: |
+          $msg = 'Publish-Module to the PowerShell Gallery skipped: PSGALLERY_API_KEY secret is not set.'
+          Write-Warning $msg
+          $msg | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
