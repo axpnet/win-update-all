@@ -237,6 +237,7 @@
     'Config.InvalidJsonFmt'   = 'O arquivo de configuração não é JSON válido: {0}'
     'Config.PathFmt'          = 'Arquivo de configuração: {0}'
     'Config.InvalidWingetBackendFmt' = 'Valor wingetBackend inválido "{0}" na configuração; usando "auto".'
+    'Config.InvalidLogRetentionFmt'  = 'Valor logRetention inválido "{0}" na configuração; usando 15.'
 
     # Reports
     'Report.WrittenFmt'       = 'Relatório gravado: {0}'

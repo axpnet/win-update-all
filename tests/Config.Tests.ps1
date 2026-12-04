@@ -70,3 +70,34 @@ Describe 'Get-WinUpdateAllConfig / Set-WinUpdateAllConfig' {
         { Set-WinUpdateAllConfig -Clear -WhatIf } | Should -Not -Throw
     }
 }
+
+Describe 'Resolve-WinUpdateAllLogRetention' {
+
+    It 'accepts [int] and [long] values of 1 or more' {
+        InModuleScope WinUpdateAll {
+            Resolve-WinUpdateAllLogRetention -Value ([int]30)  | Should -Be 30
+            Resolve-WinUpdateAllLogRetention -Value ([long]30) | Should -Be 30
+            Resolve-WinUpdateAllLogRetention -Value ([long]1)  | Should -Be 1
+            Resolve-WinUpdateAllLogRetention -Value $null       | Should -Be 15
+        }
+    }
+
+    It 'warns and falls back to 15 on invalid values' {
+        InModuleScope WinUpdateAll {
+            $script:Quiet       = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            try {
+                Resolve-WinUpdateAllLogRetention -Value 0        | Should -Be 15
+                Resolve-WinUpdateAllLogRetention -Value 'thirty' | Should -Be 15
+                Resolve-WinUpdateAllLogRetention -Value -4       | Should -Be 15
+                Resolve-WinUpdateAllLogRetention -Value 15.5     | Should -Be 15
+                @($script:QuietBuffer | Where-Object { $_ -match 'logRetention' }).Count |
+                    Should -Be 4
+            }
+            finally {
+                $script:Quiet       = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+            }
+        }
+    }
+}

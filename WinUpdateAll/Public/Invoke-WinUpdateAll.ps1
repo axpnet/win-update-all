@@ -188,8 +188,8 @@ function Invoke-WinUpdateAll {
         Write-Warn ($script:Strings['Config.InvalidWingetBackendFmt'] -f $effWingetBackend)
         $effWingetBackend = 'auto'
     }
-    $retention     = if ($cfg -and $cfg['logRetention'] -is [int] -and $cfg['logRetention'] -ge 1) {
-                          [int]$cfg['logRetention'] } else { 15 }
+    $cfgRetention  = if ($cfg) { $cfg['logRetention'] } else { $null }
+    $retention     = Resolve-WinUpdateAllLogRetention -Value $cfgRetention
     $whatIf        = $WhatIfPreference.IsPresent
 
     # ------------------------------------------------------------- elevation ---
