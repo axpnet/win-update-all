@@ -105,6 +105,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `IUpdateInstaller.IsBusy` (true/false/$null when unknown) and the
   process check survives only as the advisory `ServicingProcessActive`
   field.
+- `-Exclude` did not stop winget upgrades: the scan filtered excluded
+  ids but the install ran `winget upgrade --all`, so excluded packages
+  were upgraded anyway and vanished from the report. With a non-empty
+  exclusion list the run now upgrades the scanned packages one by one;
+  without exclusions `--all` is kept.
+- UAC relaunch lost arguments: `Invoke-WinUpdateAllSelfElevate` repeated
+  `-Exclude` once per value, which PowerShell rejects, and passed a
+  relative `-ReportPath` unresolved. It now emits one `-Exclude 'a','b'`
+  per parameter with apostrophe escaping and resolves the report path
+  against the caller's location first.
+- `-ReportPath` accepted any extension, wrote nothing for unknown ones
+  and still printed "Report written". The extension is validated before
+  any phase runs, relative paths resolve against `$PWD`, and both the
+  JSON and HTML reports are UTF-8 without BOM on 5.1 and 7.
+- `logRetention` from the JSON config was ignored on PowerShell 7,
+  where integers parse as `Int64`; any integral value >= 1 is now
+  accepted and invalid values warn and fall back to 15.
+- `-WhatIf` and `-Confirm` were broken in several places:
+  `Invoke-WinUpdateAll` read `$WhatIfPreference.IsPresent`, which is
+  empty when the preference is set session-wide to `$true`; the task,
+  config and shortcut cmdlets declared `SupportsShouldProcess` but
+  never called `ShouldProcess`. All of them now route state changes
+  through `ShouldProcess`.
+- `-CheckOnly` and `-WhatIf` runs could still start a real Windows
+  Update scan through the `UsoClient StartInteractiveScan` fallback
+  when the COM search errored; the fallback is now skipped in both
+  modes and only the search error is reported.
+- `WinUpdateAll.ps1 -SelfTest` exited 3 because the self-test returned
+  no result. The script entry point now lives inside the module at
+  `WinUpdateAll/Scripts/WinUpdateAll.ps1` so the release zip and the
+  Gallery package ship it; the root script stays a thin wrapper. It
+  exits 0 when no self-test check fails, 1 otherwise.
+- Under `-Quiet` the winget and Windows Update prompts asked about
+  lists that were hidden in the log buffer; the lists a prompt refers
+  to now go to the console whenever a prompt can appear.
+- Language matching required an exact culture name, so `de-AT` or
+  `pt-PT` fell back to `en-US`. There is now a shared resolver used by
+  `-Language`, the `language` config key and the import-time UI culture
+  detection: exact table, then the shipped table with the same
+  two-letter language, then `en-US`.
+- `Register-WinUpdateAllTask` / `Unregister-WinUpdateAllTask` never
+  checked elevation even though the task runs with highest privileges;
+  both now stop early with a localized error when elevation is missing
+  (`-WhatIf` still works unelevated).
 
 ### Added (earlier on this branch)
 
