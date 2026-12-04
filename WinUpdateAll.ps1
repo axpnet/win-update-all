@@ -1,16 +1,10 @@
-# WinUpdateAll - script entry point.
+# WinUpdateAll - script entry point (source-checkout wrapper).
 #
-# Runs Invoke-WinUpdateAll and translates the WinUpdateAll.RunResult
-# outcome into a process exit code, for use from Task Scheduler, other
-# scripts or CI:
-#
-#   0  everything fine
-#   1  something failed
-#   2  nothing failed but a reboot is required
-#   3  run aborted (no elevation, timeout of a phase, UAC cancelled)
-#
-# Example:
-#   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinUpdateAll.ps1 -Auto -Quiet -ReportPath .\run.json
+# The entry point that ships in the release zip and on the PowerShell
+# Gallery lives inside the module folder:
+#   WinUpdateAll\Scripts\WinUpdateAll.ps1
+# This wrapper only forwards the arguments and lets the process exit
+# code through, for running straight from a source checkout.
 #
 # Requires Windows PowerShell 5.1 or PowerShell 7.
 
@@ -34,35 +28,20 @@ param(
     [string]$WingetBackend
 )
 
-$ErrorActionPreference = 'Stop'
-$modulePath = Join-Path $PSScriptRoot 'WinUpdateAll\WinUpdateAll.psd1'
-Import-Module -Name $modulePath -Force -ErrorAction Stop
-
-$invokeArgs = @{}
-foreach ($kv in $PSBoundParameters.GetEnumerator()) {
-    $invokeArgs[$kv.Key] = $kv.Value
-}
-# Common parameters (WhatIf/Confirm) are not reliably present in
-# $PSBoundParameters; forward the preference state explicitly.
-$invokeArgs['WhatIf']  = [System.Management.Automation.SwitchParameter]$WhatIfPreference.IsPresent
-$invokeArgs['Confirm'] = [System.Management.Automation.SwitchParameter]$ConfirmPreference.IsPresent
-
-try {
-    $result = Invoke-WinUpdateAll @invokeArgs
-}
-catch {
-    Write-Error $_
+$entry = Join-Path $PSScriptRoot 'WinUpdateAll\Scripts\WinUpdateAll.ps1'
+if (-not (Test-Path -LiteralPath $entry)) {
+    Write-Error "WinUpdateAll entry script not found: $entry"
     exit 1
 }
 
-# No result means the run never happened here: it either relaunched
-# itself elevated (the child reports its own outcome) or elevation was
-# refused/cancelled.
-if ($null -eq $result) { exit 3 }
-
-switch ([string]$result.Outcome) {
-    'aborted'          { exit 3 }
-    'failed'           { exit 1 }
-    'reboot-required'  { exit 2 }
-    default            { exit 0 }
+$forward = @{}
+foreach ($kv in $PSBoundParameters.GetEnumerator()) {
+    $forward[$kv.Key] = $kv.Value
 }
+# Common parameters are not reliably present in $PSBoundParameters;
+# forward the preference state explicitly. $WhatIfPreference is a plain
+# bool when set session-wide, so cast instead of .IsPresent.
+$forward['WhatIf']  = [System.Management.Automation.SwitchParameter]([bool]$WhatIfPreference)
+$forward['Confirm'] = [System.Management.Automation.SwitchParameter]($PSBoundParameters.ContainsKey('Confirm'))
+
+& $entry @forward
