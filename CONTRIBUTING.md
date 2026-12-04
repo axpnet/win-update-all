@@ -107,6 +107,7 @@ issue or pull request.
 
 ## License and contributions
 
-WinUpdateAll is licensed under the GNU General Public License v3.0; see
+WinUpdateAll is licensed under the GNU General Public License, version 3 or
+(at your option) any later version (`GPL-3.0-or-later`); see
 [LICENSE](LICENSE). By submitting a contribution, you agree that it is
-licensed under the same project license.
+licensed under the same terms.
