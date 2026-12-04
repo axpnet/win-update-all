@@ -295,10 +295,13 @@ function Invoke-WinUpdateAll {
     }
     if ($script:PhaseData['Defender']) { $defender = $script:PhaseData['Defender'] }
 
+    # Timestamps are stored as ISO 8601 strings: Windows PowerShell 5.1
+    # ConvertTo-Json writes [datetime] in a different shape than PowerShell 7,
+    # and Get-WinUpdateAllHistory must read reports written by both.
     $result = [pscustomobject]@{
         Type               = 'WinUpdateAll.RunResult'
-        Started            = $startTime
-        Ended              = Get-Date
+        Started            = $startTime.ToString('o')
+        Ended              = (Get-Date).ToString('o')
         Machine            = $env:COMPUTERNAME
         PowerShellVersion  = $PSVersionTable.PSVersion.ToString()
         Phases             = $phaseObj

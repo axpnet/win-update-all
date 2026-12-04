@@ -59,8 +59,11 @@ function Get-WinUpdateAllHistory {
             if (-not $j -or -not ($j.PSObject.Properties['Outcome'] -and $j.PSObject.Properties['Phases'])) {
                 continue   # not a WinUpdateAll report
             }
+            # Started may be an ISO string (current), a "\/Date()\/" string
+            # or a { value, DisplayHint, DateTime } object (PowerShell 5.1).
+            $started = ConvertTo-WinUpdateAllLocalTime -Value $j.Started
             [void]$entries.Add([pscustomobject]@{
-                Time       = if ($j.Started) { [datetime]$j.Started } else { $f.LastWriteTime }
+                Time       = if ($started) { $started } else { $f.LastWriteTime }
                 Machine    = $j.Machine
                 Outcome    = [string]$j.Outcome
                 Reboot     = [bool]$j.Reboot.Required

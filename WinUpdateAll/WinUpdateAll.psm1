@@ -41,6 +41,7 @@ if ($cultureName) {
 if (-not $script:Strings) {
     throw 'WinUpdateAll: localized string table not found.'
 }
+$script:CultureName = $cultureName
 
 Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Private') -Filter '*.ps1' -File |
     Sort-Object -Property Name |

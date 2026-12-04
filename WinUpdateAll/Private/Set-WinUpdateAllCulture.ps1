@@ -32,6 +32,7 @@ function Set-WinUpdateAllCulture {
         if ($used -ne $Culture -and $Culture -ne 'en-US') {
             Write-Info ($script:Strings['Language.FallbackFmt'] -f $Culture)
         }
-        $script:Strings = $loaded
+        $script:Strings    = $loaded
+        $script:CultureName = $used
     }
 }
