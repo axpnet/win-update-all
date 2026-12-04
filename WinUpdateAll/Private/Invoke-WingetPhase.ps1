@@ -81,12 +81,29 @@ function Invoke-WingetPhase {
     }
 
     # An installer can hang despite --silent: 45-minute cap and heartbeat, so
-    # the window never looks dead.
-    $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 -Work {
-        winget upgrade --all --source winget --include-unknown --silent `
-                       --accept-package-agreements --accept-source-agreements `
-                       --disable-interactivity 2>&1 |
-            ForEach-Object { '::' + $_ }
+    # the window never looks dead. With exclusions, --all would upgrade the
+    # excluded packages anyway: each scanned id goes through its own
+    # 'winget upgrade --id' inside the same single job instead.
+    if ($Exclude.Count) {
+        $ids = @($before | ForEach-Object { $_.Id })
+        $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 `
+                             -ArgumentList (, $ids) -Work {
+            param($ids)
+            foreach ($id in $ids) {
+                winget upgrade --id $id --exact --source winget --include-unknown --silent `
+                    --accept-package-agreements --accept-source-agreements `
+                    --disable-interactivity 2>&1 |
+                    ForEach-Object { '::' + $_ }
+            }
+        }
+    }
+    else {
+        $run = Invoke-Watched -Label 'winget upgrade' -LimitMinutes 45 -Work {
+            winget upgrade --all --source winget --include-unknown --silent `
+                --accept-package-agreements --accept-source-agreements `
+                --disable-interactivity 2>&1 |
+                ForEach-Object { '::' + $_ }
+        }
     }
     if ($run.TimedOut) {
         Write-Err $script:Strings['Winget.Timeout']

@@ -125,6 +125,108 @@ Describe 'Invoke-WingetPhase leftover reporting' {
         }
     }
 
+    It 'upgrades the scanned packages one by one when exclusions are present' {
+        InModuleScope WinUpdateAll {
+            $script:Quiet       = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            $script:PhaseData   = [ordered]@{}
+            $script:Report      = [ordered]@{}
+            $script:RunFailed   = $false
+            $script:RunAborted  = $false
+            $script:UpgradeWork = $null
+            $script:UpgradeArgs = $null
+            try {
+                Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+                Mock Invoke-Watched {
+                    param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                    $null = $LimitMinutes, $HeartbeatSeconds
+                    if ($Label -eq 'winget upgrade') {
+                        $script:UpgradeWork = $Work
+                        $script:UpgradeArgs = $ArgumentList
+                    }
+                    [pscustomobject]@{
+                        Output = @('ok'); Status = @()
+                        TimedOut = $false; Error = $null; Seconds = 0 }
+                }
+                Mock Get-WingetUpgradable {
+                    param($Source, $Exclude, $Backend)
+                    $null = $Source, $Backend
+                    $rows = @(
+                        [pscustomobject]@{ Name = 'Keep App';  Id = 'Vendor.Keep'; From = '1.0'; To = '2.0'; Source = '' }
+                        [pscustomobject]@{ Name = 'Skip App';  Id = 'Vendor.Skip'; From = '1.0'; To = '2.0'; Source = '' })
+                    $rows = @($rows | Where-Object { $Exclude -notcontains $_.Id })
+                    [pscustomobject]@{ Lines = @('header'); Rows = $rows; Backend = 'text' }
+                }
+
+                Invoke-WingetPhase -Auto -Exclude 'Vendor.Skip'
+
+                $workText = $script:UpgradeWork.ToString()
+                $workText | Should -Not -Match '--all'
+                $workText | Should -Match '--id'
+                $workText | Should -Match '--exact'
+                $ids = @($script:UpgradeArgs)[0]
+                @($ids) | Should -Contain 'Vendor.Keep'
+                @($ids) | Should -Not -Contain 'Vendor.Skip'
+            }
+            finally {
+                $script:Quiet       = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+                $script:PhaseData   = $null
+                $script:Report      = $null
+                $script:UpgradeWork = $null
+                $script:UpgradeArgs = $null
+            }
+        }
+    }
+
+    It 'still uses winget upgrade --all when there are no exclusions' {
+        InModuleScope WinUpdateAll {
+            $script:Quiet       = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            $script:PhaseData   = [ordered]@{}
+            $script:Report      = [ordered]@{}
+            $script:RunFailed   = $false
+            $script:RunAborted  = $false
+            $script:UpgradeWork = $null
+            $script:UpgradeArgs = $null
+            try {
+                Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+                Mock Invoke-Watched {
+                    param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                    $null = $LimitMinutes, $HeartbeatSeconds
+                    if ($Label -eq 'winget upgrade') {
+                        $script:UpgradeWork = $Work
+                        $script:UpgradeArgs = $ArgumentList
+                    }
+                    [pscustomobject]@{
+                        Output = @('ok'); Status = @()
+                        TimedOut = $false; Error = $null; Seconds = 0 }
+                }
+                Mock Get-WingetUpgradable {
+                    param($Source, $Exclude, $Backend)
+                    $null = $Source, $Exclude, $Backend
+                    [pscustomobject]@{
+                        Lines = @('header')
+                        Rows  = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
+                        Backend = 'text' }
+                }
+
+                Invoke-WingetPhase -Auto
+
+                $script:UpgradeWork.ToString() | Should -Match '--all'
+                $script:UpgradeArgs | Should -BeNullOrEmpty
+            }
+            finally {
+                $script:Quiet       = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+                $script:PhaseData   = $null
+                $script:Report      = $null
+                $script:UpgradeWork = $null
+                $script:UpgradeArgs = $null
+            }
+        }
+    }
+
     It 'records would-update results under WhatIf without running the upgrade job' {
         InModuleScope WinUpdateAll {
             Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
