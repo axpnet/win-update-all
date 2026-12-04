@@ -47,3 +47,6 @@ $forward['WhatIf']  = [System.Management.Automation.SwitchParameter]([bool]$What
 $forward['Confirm'] = [System.Management.Automation.SwitchParameter]([bool]$PSBoundParameters['Confirm'])
 
 & $entry @forward
+# 'exit' inside the called script ends only that script: hand its code on,
+# otherwise this process always exits 0.
+exit $LASTEXITCODE
