@@ -47,14 +47,18 @@ function Get-WinUpdateAllStatus {
         $count   = [int]$searcher.GetTotalHistoryCount()
         $take    = [Math]::Min(50, $count)
         if ($take -gt 0) {
-            $hist = $searcher.QueryHistory($count - $take, $take)
-            for ($i = $hist.Count - 1; $i -ge 0; $i--) {
+            # QueryHistory is newest first: index 0 is the most recent entry.
+            $hist = $searcher.QueryHistory(0, $take)
+            $items = for ($i = 0; $i -lt $hist.Count; $i++) {
                 $e = $hist.Item($i)
-                if ([int]$e.ResultCode -eq 2) {   # orcmSucceeded
-                    $lastWu = [datetime]$e.Date
-                    break
+                [pscustomobject]@{
+                    Date       = [datetime]$e.Date
+                    Operation  = [int]$e.Operation
+                    ResultCode = [int]$e.ResultCode
                 }
             }
+            $sel = Select-LastSuccessfulInstall -History @($items)
+            if ($sel) { $lastWu = [datetime]$sel.Date }
         }
     }
     catch { }
