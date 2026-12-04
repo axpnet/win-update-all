@@ -10,9 +10,15 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $script:ModuleRoot   = $PSScriptRoot
 $script:Report       = [ordered]@{}
+$script:PhaseData    = [ordered]@{}
 $script:RebootNeeded = $false
+$script:RunFailed    = $false
+$script:RunAborted   = $false
 $script:UiReport     = 'not evaluated'
 $script:LogFile      = $null
+$script:Quiet        = $false
+$script:QuietBuffer  = New-Object System.Collections.ArrayList
+$script:SelfTestResults = @()
 
 # Localized strings. en-US is the base culture; it-IT carries the original
 # wording. The .Strings.psd1 files are UTF-8 with BOM so Windows PowerShell
@@ -40,6 +46,18 @@ Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Private') -Filter '*.ps1' -
     Sort-Object -Property Name |
     ForEach-Object { . $_.FullName }
 
-. (Join-Path $PSScriptRoot 'Public\Invoke-WinUpdateAll.ps1')
+Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Public') -Filter '*.ps1' -File |
+    Sort-Object -Property Name |
+    ForEach-Object { . $_.FullName }
 
-Export-ModuleMember -Function 'Invoke-WinUpdateAll'
+Export-ModuleMember -Function @(
+    'Invoke-WinUpdateAll',
+    'Get-WinUpdateAllConfig',
+    'Set-WinUpdateAllConfig',
+    'Get-WinUpdateAllStatus',
+    'Test-WinUpdateAll',
+    'Register-WinUpdateAllTask',
+    'Unregister-WinUpdateAllTask',
+    'New-WinUpdateAllShortcut',
+    'Get-WinUpdateAllHistory'
+)

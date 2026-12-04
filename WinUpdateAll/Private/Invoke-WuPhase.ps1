@@ -1,4 +1,5 @@
 function Invoke-WuPhase {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '')]
     [CmdletBinding()]
     param(
         [switch]$CheckOnly,
@@ -7,20 +8,24 @@ function Invoke-WuPhase {
         [switch]$SkipDrivers,
         [switch]$IncludeFeatureUpdates,
         [switch]$IgnorePendingReboot,
+        [switch]$WhatIf,
         [bool]$PendingReboot = $false
     )
     $catUpgrade = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
+    $entries    = New-Object System.Collections.ArrayList
 
     Write-Section $script:Strings['Section.Wu']
     if ($SkipWindowsUpdate) {
         Write-Warn $script:Strings['Wu.Skipped']
         $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Report.Skipped']
+        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'skipped'; Entries = @() }
         return
     }
-    if ($PendingReboot -and -not $CheckOnly -and -not $IgnorePendingReboot) {
+    if ($PendingReboot -and -not $CheckOnly -and -not $WhatIf -and -not $IgnorePendingReboot) {
         Write-Warn $script:Strings['Reboot.SkipWu']
         Write-Step $script:Strings['Reboot.SkipWuHint']
         $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Reboot.SkipWu']
+        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'pending-reboot'; Entries = @() }
         return
     }
 
@@ -37,11 +42,14 @@ function Invoke-WuPhase {
             for ($c = 0; $c -lt $u.Categories.Count; $c++) {
                 if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
             }
+            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
             [pscustomobject]@{
                 Title      = [string]$u.Title
                 UpdateID   = [string]$u.Identity.UpdateID
                 IsDriver   = ($u.Type -eq 2)
                 IsUpgrade  = $up
+                Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
+                KB         = $(if ($m.Success) { $m.Value.ToUpper() } else { '' })
                 SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
                 Downloaded = [bool]$u.IsDownloaded
             }
@@ -51,6 +59,8 @@ function Invoke-WuPhase {
     if ($search.TimedOut) {
         Write-Err $script:Strings['Wu.SearchTimeout']
         $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.SearchTimeoutReport']
+        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'timeout'; Entries = @() }
+        $script:RunAborted = $true
     }
     elseif ($search.Error) {
         Write-Warn ($script:Strings['Wu.ApiErrorFmt'] -f $search.Error)
@@ -61,6 +71,8 @@ function Invoke-WuPhase {
         }
         catch { }
         $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.FallbackReport']
+        $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'fallback'; Entries = @() }
+        $script:RunFailed = $true
     }
     else {
         $found = @($search.Output)
@@ -69,19 +81,20 @@ function Invoke-WuPhase {
         if ($found.Count -eq 0) {
             Write-Ok $script:Strings['Wu.UpToDate']
             $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Report.UpToDate']
+            $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{ Status = 'up-to-date'; Entries = @() }
         }
         else {
             $upgrades = @($found | Where-Object { $_.IsUpgrade })
             $drivers  = @($found | Where-Object { $_.IsDriver -and -not $_.IsUpgrade })
             $normal   = @($found | Where-Object { -not $_.IsDriver -and -not $_.IsUpgrade })
 
-            Write-Host ''
-            Write-Host ($script:Strings['Wu.FoundFmt'] -f $found.Count) -ForegroundColor White
+            Write-Info ''
+            Write-Info ($script:Strings['Wu.FoundFmt'] -f $found.Count) -Color White
             foreach ($u in $found) {
                 # some cumulative updates declare a plainly wrong size
                 $size = if ($u.SizeMB -le 0 -or $u.SizeMB -gt 10240) { $script:Strings['Wu.SizeUnknown'] } else { "$($u.SizeMB) MB" }
                 $tag  = if ($u.IsUpgrade) { $script:Strings['Wu.TagUpgrade'] + ' ' } elseif ($u.IsDriver) { $script:Strings['Wu.TagDriver'] + '   ' } else { '           ' }
-                Write-Host ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size) -ForegroundColor Gray
+                Write-Info ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size)
             }
 
             $selected = @($normal)
@@ -99,11 +112,11 @@ function Invoke-WuPhase {
                     $selected += $upgrades
                 }
                 else {
-                    Write-Host ''
+                    Write-Info ''
                     Write-Warn ($script:Strings['Wu.ExcludeUpgradeFmt'] -f $upgrades.Count)
-                    $upgrades | ForEach-Object { Write-Host "        - $($_.Title)" -ForegroundColor Yellow }
-                    Write-Host "        $($script:Strings['Wu.ExcludeUpgradeHint1'])" -ForegroundColor DarkGray
-                    Write-Host "        $($script:Strings['Wu.ExcludeUpgradeHint2'])" -ForegroundColor DarkGray
+                    $upgrades | ForEach-Object { Write-Info "        - $($_.Title)" }
+                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint1'])"
+                    Write-Info "        $($script:Strings['Wu.ExcludeUpgradeHint2'])"
                 }
             }
 
@@ -111,11 +124,41 @@ function Invoke-WuPhase {
                 Write-Ok $script:Strings['Wu.NothingSelected']
                 $script:Report[$script:Strings['Report.Wu']] =
                     $script:Strings['Wu.FoundNoneSelectedFmt'] -f $found.Count
+                foreach ($u in $found) {
+                    [void]$entries.Add([pscustomobject]@{
+                        Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                        Result = 'skipped'; ResultCode = $null; HResult = $null })
+                }
+                $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                    Status = 'nothing-selected'; Entries = @($entries.ToArray()) }
+            }
+            elseif ($WhatIf -and -not $CheckOnly) {
+                Write-Ok ($script:Strings['Wu.WhatIfReportFmt'] -f $selected.Count)
+                $script:Report[$script:Strings['Report.Wu']] =
+                    $script:Strings['Wu.WhatIfReportFmt'] -f $selected.Count
+                $selIds = @($selected | ForEach-Object { $_.UpdateID })
+                foreach ($u in $found) {
+                    [void]$entries.Add([pscustomobject]@{
+                        Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                        Result = $(if ($selIds -contains $u.UpdateID) { 'would-install' } else { 'skipped' })
+                        ResultCode = $null; HResult = $null })
+                }
+                $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                    Status = 'what-if'; Entries = @($entries.ToArray()) }
             }
             elseif (-not (Confirm-Action -Question ($script:Strings['Wu.ConfirmFmt'] -f $selected.Count) `
-                                             -CheckOnly:$CheckOnly -Auto:$Auto)) {
+                                             -CheckOnly:$CheckOnly -Auto:$Auto -WhatIf:$WhatIf)) {
                 $script:Report[$script:Strings['Report.Wu']] =
                     $script:Strings['Wu.AvailableSkippedFmt'] -f $selected.Count
+                $selIds = @($selected | ForEach-Object { $_.UpdateID })
+                foreach ($u in $found) {
+                    [void]$entries.Add([pscustomobject]@{
+                        Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                        Result = $(if ($selIds -contains $u.UpdateID) { 'skipped' } else { 'excluded' })
+                        ResultCode = $null; HResult = $null })
+                }
+                $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                    Status = 'skipped'; Entries = @($entries.ToArray()) }
             }
             else {
                 $ids   = @($selected | ForEach-Object { $_.UpdateID })
@@ -161,9 +204,14 @@ function Invoke-WuPhase {
 
                     $toInstall = New-Object -ComObject Microsoft.Update.UpdateColl
                     $titles    = @()
+                    $updIds    = @()
                     for ($i = 0; $i -lt $coll.Count; $i++) {
                         $u = $coll.Item($i)
-                        if ($u.IsDownloaded) { $null = $toInstall.Add($u); $titles += [string]$u.Title }
+                        if ($u.IsDownloaded) {
+                            $null = $toInstall.Add($u)
+                            $titles += [string]$u.Title
+                            $updIds  += [string]$u.Identity.UpdateID
+                        }
                     }
                     if ($toInstall.Count -eq 0) {
                         [pscustomobject]@{ Phase = 'download'; Message = $mNoDownload }
@@ -182,6 +230,7 @@ function Invoke-WuPhase {
                         $ur = $ir.GetUpdateResult($i)
                         $per += [pscustomobject]@{
                             Title      = $titles[$i]
+                            UpdateID   = $updIds[$i]
                             ResultCode = [int]$ur.ResultCode
                             HResult    = [int]$ur.HResult
                         }
@@ -195,41 +244,70 @@ function Invoke-WuPhase {
                     }
                 }
 
+                $phaseStatus = 'done'
                 if ($inst.TimedOut) {
                     Write-Err ($script:Strings['Wu.InstallTimeoutFmt'] -f $limit)
                     Write-Step $script:Strings['Wu.InstallTimeoutHint']
                     $script:Report[$script:Strings['Report.Wu']] =
                         $script:Strings['Wu.InstallTimeoutReportFmt'] -f $limit
+                    $phaseStatus = 'timeout'
+                    $script:RunAborted = $true
                 }
                 elseif ($inst.Error) {
                     Write-Err ($script:Strings['Wu.ErrorFmt'] -f $inst.Error)
                     $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.ErrorReport']
+                    $phaseStatus = 'failed'
+                    $script:RunFailed = $true
                 }
                 else {
                     $res = @($inst.Output | Where-Object { $_.Phase }) | Select-Object -First 1
                     if (-not $res) {
                         Write-Err $script:Strings['Wu.MissingResult']
                         $script:Report[$script:Strings['Report.Wu']] = $script:Strings['Wu.MissingResultReport']
+                        $phaseStatus = 'failed'
+                        $script:RunFailed = $true
                     }
                     elseif ($res.Phase -ne 'done') {
                         Write-Err ($script:Strings['Wu.ErrorFmt'] -f $res.Message)
                         $script:Report[$script:Strings['Report.Wu']] = $res.Message
+                        $phaseStatus = 'failed'
+                        $script:RunFailed = $true
                     }
                     else {
                         # per-update outcome: in v1 a failed driver marked the
                         # whole batch as failed
                         $okN = 0; $koN = 0
-                        foreach ($p in @($res.Per)) {
-                            if ($p.ResultCode -eq 2 -or $p.ResultCode -eq 3) {
+                        $perById = @{}
+                        foreach ($p in @($res.Per)) { $perById[[string]$p.UpdateID] = $p }
+                        foreach ($u in $found) {
+                            $isSel = $ids -contains $u.UpdateID
+                            $p     = $perById[[string]$u.UpdateID]
+                            if (-not $isSel) {
+                                [void]$entries.Add([pscustomobject]@{
+                                    Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                                    Result = 'excluded'; ResultCode = $null; HResult = $null })
+                                continue
+                            }
+                            if ($p -and ($p.ResultCode -eq 2 -or $p.ResultCode -eq 3)) {
                                 $okN++
-                                Write-Ok $p.Title
+                                Write-Ok $u.Title
+                                [void]$entries.Add([pscustomobject]@{
+                                    Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                                    Result = 'installed'; ResultCode = $p.ResultCode; HResult = $p.HResult })
                             }
                             else {
                                 $koN++
-                                Write-Err $p.Title
-                                Write-Host ('        ' + ($script:Strings['Wu.FailDetailFmt'] -f $p.ResultCode, (Format-WuHResult $p.HResult))) -ForegroundColor DarkGray
+                                Write-Err $u.Title
+                                $rc = if ($p) { $p.ResultCode } else { $null }
+                                $hr = if ($p) { $p.HResult } else { $null }
+                                $detail = if ($null -ne $hr) { Format-WuHResult ([int]$hr) } else { '' }
+                                Write-Info ("        " + ($script:Strings['Wu.FailDetailFmt'] -f $rc, $detail))
+                                [void]$entries.Add([pscustomobject]@{
+                                    Title = $u.Title; KB = $u.KB; Kind = $u.Kind
+                                    Result = 'failed'; ResultCode = $rc; HResult = $hr })
                             }
                         }
+                        if ($koN -gt 0) { $phaseStatus = 'partial'; $script:RunFailed = $true }
                         if ($res.Reboot) {
                             $script:RebootNeeded = $true
                             Write-Warn $script:Strings['Wu.RebootRequired']
@@ -238,6 +316,8 @@ function Invoke-WuPhase {
                             $script:Strings['Wu.ReportFmt'] -f $okN, $koN
                     }
                 }
+                $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
+                    Status = $phaseStatus; Entries = @($entries.ToArray()) }
             }
         }
     }

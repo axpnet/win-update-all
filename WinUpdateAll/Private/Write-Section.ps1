@@ -1,7 +1,7 @@
 function Write-Section {
     param([Parameter(Mandatory)][string]$Title)
-    Write-Host ''
-    Write-Host ('=' * 68) -ForegroundColor DarkCyan
-    Write-Host "  $Title"   -ForegroundColor Cyan
-    Write-Host ('=' * 68) -ForegroundColor DarkCyan
+    Write-Ui -Text ''
+    Write-Ui -Text ('=' * 68) -Color DarkCyan
+    Write-Ui -Text "  $Title"   -Color Cyan
+    Write-Ui -Text ('=' * 68) -Color DarkCyan
 }

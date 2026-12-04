@@ -15,6 +15,14 @@ function Invoke-WinUpdateAllSelfTest {
     Write-Host "  $($script:Strings['SelfTest.Sub2'])" -ForegroundColor DarkGray
     Write-Host "  $($script:Strings['Ui.LogLine'] -f $script:LogFile)" -ForegroundColor DarkGray
 
+    # Structured per-check outcome for Test-WinUpdateAll: pass, warn or fail.
+    $script:SelfTestResults = New-Object System.Collections.ArrayList
+    $record = {
+        param($check, $result, $detail)
+        [void]$script:SelfTestResults.Add([pscustomobject]@{
+            Check = $check; Result = $result; Detail = $detail })
+    }
+
     Write-Section $script:Strings['SelfTest.Section1']
     Write-Step ($script:Strings['SelfTest.Host'] -f $Host.Name)
     Write-Step ($script:Strings['SelfTest.PsVersion'] -f $PSVersionTable.PSVersion)
@@ -25,10 +33,15 @@ function Invoke-WinUpdateAllSelfTest {
         $script:UiReport -match 'window \d+x\d+ -> (\d+)x\d+') {
         if ([int]$Matches[1] -ge 120) {
             Write-Ok ($script:Strings['SelfTest.WidthOkFmt'] -f $Matches[1])
+            & $record $script:Strings['SelfTest.Check.Console'] 'pass' ($script:Strings['SelfTest.WidthOkFmt'] -f $Matches[1])
         }
         else {
             Write-Warn ($script:Strings['SelfTest.WidthWarnFmt'] -f $Matches[1])
+            & $record $script:Strings['SelfTest.Check.Console'] 'warn' ($script:Strings['SelfTest.WidthWarnFmt'] -f $Matches[1])
         }
+    }
+    else {
+        & $record $script:Strings['SelfTest.Check.Console'] 'warn' $script:UiReport
     }
 
     Write-Section $script:Strings['SelfTest.Section2']
@@ -43,15 +56,19 @@ function Invoke-WinUpdateAllSelfTest {
     }
     if ($t1.TimedOut) {
         Write-Err $script:Strings['SelfTest.S2ErrStopped']
+        & $record $script:Strings['SelfTest.Check.Heartbeat'] 'fail' $script:Strings['SelfTest.S2ErrStopped']
     }
     elseif ($t1.Error) {
         Write-Err ($script:Strings['SelfTest.S2ErrJob'] -f $t1.Error)
+        & $record $script:Strings['SelfTest.Check.Heartbeat'] 'fail' ($script:Strings['SelfTest.S2ErrJob'] -f $t1.Error)
     }
     elseif (@($t1.Output) -contains 'ok') {
         Write-Ok ($script:Strings['SelfTest.S2OkFmt'] -f $t1.Seconds)
+        & $record $script:Strings['SelfTest.Check.Heartbeat'] 'pass' ($script:Strings['SelfTest.S2OkFmt'] -f $t1.Seconds)
     }
     else {
         Write-Err $script:Strings['SelfTest.S2ErrMissing']
+        & $record $script:Strings['SelfTest.Check.Heartbeat'] 'fail' $script:Strings['SelfTest.S2ErrMissing']
     }
 
     Write-Section $script:Strings['SelfTest.Section3']
@@ -64,12 +81,15 @@ function Invoke-WinUpdateAllSelfTest {
     }
     if ($t2.TimedOut -and $t2.Seconds -lt 30) {
         Write-Ok ($script:Strings['SelfTest.S3OkFmt'] -f $t2.Seconds)
+        & $record $script:Strings['SelfTest.Check.Limit'] 'pass' ($script:Strings['SelfTest.S3OkFmt'] -f $t2.Seconds)
     }
     elseif ($t2.TimedOut) {
         Write-Warn ($script:Strings['SelfTest.S3WarnFmt'] -f $t2.Seconds)
+        & $record $script:Strings['SelfTest.Check.Limit'] 'warn' ($script:Strings['SelfTest.S3WarnFmt'] -f $t2.Seconds)
     }
     else {
         Write-Err $script:Strings['SelfTest.S3Err']
+        & $record $script:Strings['SelfTest.Check.Limit'] 'fail' $script:Strings['SelfTest.S3Err']
     }
 
     Write-Section $script:Strings['SelfTest.Section4']
@@ -87,13 +107,16 @@ function Invoke-WinUpdateAllSelfTest {
         $got = @(@($t3.Output | Where-Object { $_ }) + '')[0]
         if ($got -eq $expected) {
             Write-Ok ($script:Strings['SelfTest.S4OkFmt'] -f $got)
+            & $record $script:Strings['SelfTest.Check.Encoding'] 'pass' ($script:Strings['SelfTest.S4OkFmt'] -f $got)
         }
         else {
             Write-Err ($script:Strings['SelfTest.S4ErrFmt'] -f $expected, $got)
+            & $record $script:Strings['SelfTest.Check.Encoding'] 'fail' ($script:Strings['SelfTest.S4ErrFmt'] -f $expected, $got)
         }
     }
     catch {
         Write-Err ($script:Strings['SelfTest.S4SkipFmt'] -f $_.Exception.Message)
+        & $record $script:Strings['SelfTest.Check.Encoding'] 'warn' ($script:Strings['SelfTest.S4SkipFmt'] -f $_.Exception.Message)
     }
     finally {
         Remove-Item $encFile -Force -ErrorAction SilentlyContinue

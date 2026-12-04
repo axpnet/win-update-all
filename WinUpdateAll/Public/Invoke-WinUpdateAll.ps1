@@ -25,7 +25,17 @@ function Invoke-WinUpdateAll {
         is also written to a log file.
 
         Without administrator privileges the command relaunches itself with
-        UAC, except with -CheckOnly and -SelfTest.
+        UAC, except with -CheckOnly, -WhatIf and -SelfTest.
+
+        The command returns one WinUpdateAll.RunResult object on the
+        pipeline: start/end time, machine, PowerShell version, per-phase
+        status, per-package and per-update outcomes, Defender signature
+        before/after, reboot state and the log path. Console output is
+        unchanged; the object is for scripts and reports.
+
+        An optional JSON config file lives at
+        %APPDATA%\WinUpdateAll\config.json; explicit parameters always win
+        over the file. See Get-WinUpdateAllConfig and Set-WinUpdateAllConfig.
 
     .PARAMETER Auto
         Installs everything without asking for confirmation.
@@ -56,7 +66,23 @@ function Invoke-WinUpdateAll {
 
     .PARAMETER SelfTest
         Runs self-diagnostics; does not touch any update and does not require
-        elevation.
+        elevation. Same as Test-WinUpdateAll.
+
+    .PARAMETER Exclude
+        Winget package Ids to leave alone (exact match). Also settable via
+        the "exclude" config key; the parameter wins when both are present.
+
+    .PARAMETER ReportPath
+        Writes the run result to this file: .json for machine-readable
+        output, .html for a single self-contained printable page.
+
+    .PARAMETER Quiet
+        Only the summary stays on the console; every other line is written
+        to the log file instead.
+
+    .PARAMETER Language
+        UI culture override (for example 'it-IT', 'de-DE'). Unknown values
+        fall back to en-US. Also settable via the "language" config key.
 
     .EXAMPLE
         Invoke-WinUpdateAll
@@ -71,15 +97,23 @@ function Invoke-WinUpdateAll {
         Reports what would be updated without installing anything.
 
     .EXAMPLE
+        Invoke-WinUpdateAll -WhatIf -Auto
+        Lists what would be installed; changes nothing and needs no admin.
+
+    .EXAMPLE
         Invoke-WinUpdateAll -Auto -IncludeFeatureUpdates
         Also installs the Windows version upgrade (takes tens of minutes).
+
+    .EXAMPLE
+        Invoke-WinUpdateAll -Auto -Exclude 'Git.Git','7zip.7zip' -ReportPath .\run.html
+        Skips two packages and writes an HTML report.
 
     .EXAMPLE
         Invoke-WinUpdateAll -SelfTest
         Runs the built-in diagnostics (console, job heartbeat, time limit,
         job output encoding). Does not touch updates.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [switch]$Auto,
         [switch]$CheckOnly,
@@ -90,17 +124,49 @@ function Invoke-WinUpdateAll {
         [switch]$SkipStore,
         [switch]$SkipWindowsUpdate,
         [switch]$SkipDefender,
-        [switch]$SelfTest
+        [switch]$SelfTest,
+        [string[]]$Exclude,
+        [string]$ReportPath,
+        [switch]$Quiet,
+        [string]$Language
     )
 
+    # ------------------------------------------------------------- config ---
+    # Read before anything prints: the language key decides the UI culture.
+    $cfg       = $null
+    $cfgErr    = $null
+    try   { $cfg = Read-WinUpdateAllConfig }
+    catch { $cfgErr = $_.Exception.Message }
+
+    $effLanguage = if ($PSBoundParameters.ContainsKey('Language')) { $Language } else { $null }
+    if (-not $effLanguage -and $cfg) { $effLanguage = $cfg['language'] }
+    Set-WinUpdateAllCulture -Culture $effLanguage
+
     Initialize-WinUpdateAllUi
+    if ($cfgErr) { Write-Warn $cfgErr }
+
+    # Effective values: an explicitly bound parameter always beats config.
+    $effExclude    = if ($PSBoundParameters.ContainsKey('Exclude')) { @($Exclude) }
+                     elseif ($cfg) { @($cfg['exclude']) } else { @() }
+    $effSkipDrivers = if ($PSBoundParameters.ContainsKey('SkipDrivers')) { [bool]$SkipDrivers }
+                      elseif ($cfg) { [bool]$cfg['skipDrivers'] } else { $false }
+    $effFeature    = if ($PSBoundParameters.ContainsKey('IncludeFeatureUpdates')) { [bool]$IncludeFeatureUpdates }
+                     elseif ($cfg) { [bool]$cfg['includeFeatureUpdates'] } else { $false }
+    $effSkipStore  = if ($PSBoundParameters.ContainsKey('SkipStore')) { [bool]$SkipStore }
+                     elseif ($cfg) { [bool]$cfg['skipStore'] } else { $false }
+    $effSkipDef    = if ($PSBoundParameters.ContainsKey('SkipDefender')) { [bool]$SkipDefender }
+                     elseif ($cfg) { [bool]$cfg['skipDefender'] } else { $false }
+    $retention     = if ($cfg -and $cfg['logRetention'] -is [int] -and $cfg['logRetention'] -ge 1) {
+                          [int]$cfg['logRetention'] } else { 15 }
+    $whatIf        = $WhatIfPreference.IsPresent
 
     # ------------------------------------------------------------- elevation ---
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $isAdmin  = (New-Object Security.Principal.WindowsPrincipal($identity)).IsInRole(
                     [Security.Principal.WindowsBuiltInRole]::Administrator)
 
-    if (-not $isAdmin -and -not $CheckOnly -and -not $SelfTest) {
+    # WhatIf is read-only like CheckOnly: no point in a UAC prompt for a dry run.
+    if (-not $isAdmin -and -not $CheckOnly -and -not $SelfTest -and -not $whatIf) {
         $null = Invoke-WinUpdateAllSelfElevate -BoundParameters $PSBoundParameters
         return
     }
@@ -114,55 +180,64 @@ function Invoke-WinUpdateAll {
     try { $null = Start-Transcript -Path $script:LogFile -Force }
     catch { $script:LogFile = $script:Strings['Ui.TranscriptMissing'] }
     Get-ChildItem -LiteralPath $script:LogDir -Filter 'WinUpdateAll_*.log' -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending | Select-Object -Skip 15 |
+        Sort-Object LastWriteTime -Descending | Select-Object -Skip $retention |
         Remove-Item -Force -ErrorAction SilentlyContinue
 
     $script:Report       = [ordered]@{}
+    $script:PhaseData    = [ordered]@{}
     $script:RebootNeeded = $false
+    $script:RunFailed    = $false
+    $script:RunAborted   = $false
+    $script:Quiet        = [bool]$Quiet
+    $script:QuietBuffer  = New-Object System.Collections.ArrayList
 
     # ------------------------------------------------------------- self test ---
     if ($SelfTest) {
         Invoke-WinUpdateAllSelfTest
-        Write-Host ''
-        Write-Host ($script:Strings['Ui.LogLine'] -f $script:LogFile) -ForegroundColor DarkGray
-        Write-Host ''
+        Write-Info ''
+        Write-Info ($script:Strings['Ui.LogLine'] -f $script:LogFile)
+        Write-Info ''
         try { Stop-Transcript | Out-Null } catch { }
         if (-not $Auto) { $null = Read-Host $script:Strings['Ui.PressEnter'] }
         return
     }
 
+    $startTime = Get-Date
+
     # In pwsh 7 Clear-Host moves the cursor through RawUI and with redirected
     # output raises "Invalid handle": it did not happen in 5.1
     try { Clear-Host } catch { }
-    Write-Host ''
-    Write-Host "  $($script:Strings['Ui.Banner'])" -ForegroundColor White
-    Write-Host "  $env:COMPUTERNAME - $(Get-Date -Format 'dddd d MMMM yyyy, HH:mm')" -ForegroundColor DarkGray
-    Write-Host "  $($script:Strings['Ui.LogLine'] -f $script:LogFile)" -ForegroundColor DarkGray
-    if ($CheckOnly) { Write-Host "  $($script:Strings['Ui.ModeCheckOnly'])" -ForegroundColor Yellow }
-    if ($Auto)      { Write-Host "  $($script:Strings['Ui.ModeAuto'])" -ForegroundColor Yellow }
+    Write-Info ''
+    Write-Info "  $($script:Strings['Ui.Banner'])" -Color White
+    Write-Info "  $env:COMPUTERNAME - $(Get-Date -Format 'dddd d MMMM yyyy, HH:mm')"
+    Write-Info "  $($script:Strings['Ui.LogLine'] -f $script:LogFile)"
+    if ($CheckOnly) { Write-Info "  $($script:Strings['Ui.ModeCheckOnly'])" -Color Yellow }
+    if ($whatIf)    { Write-Info "  $($script:Strings['Ui.ModeWhatIf'])" -Color Yellow }
+    if ($Auto)      { Write-Info "  $($script:Strings['Ui.ModeAuto'])" -Color Yellow }
+    if ($Quiet)     { Write-Info "  $($script:Strings['Ui.ModeQuiet'])" }
 
     # ------------------------------------------------- pending reboot check ---
     $rebootState = Get-PendingRebootState
     $pending     = @($rebootState.Blocking)
     if ($pending.Count) {
         $script:RebootNeeded = $true
-        Write-Host ''
         Write-Warn ($script:Strings['Reboot.Blocking.Warn'] -f ($pending -join ', '))
-        Write-Host "       $($script:Strings['Reboot.Blocking.Hint1'])" -ForegroundColor DarkGray
-        Write-Host "       $($script:Strings['Reboot.Blocking.Hint2'])" -ForegroundColor DarkGray
+        Write-Info "       $($script:Strings['Reboot.Blocking.Hint1'])"
+        Write-Info "       $($script:Strings['Reboot.Blocking.Hint2'])"
     }
     elseif (@($rebootState.Advisory).Count) {
-        Write-Host ''
         Write-Step ($script:Strings['Reboot.Advisory'] -f (@($rebootState.Advisory) -join ', '))
-        Write-Host "       $($script:Strings['Reboot.Advisory.Hint'])" -ForegroundColor DarkGray
+        Write-Info "       $($script:Strings['Reboot.Advisory.Hint'])"
     }
 
-    Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget
-    Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$SkipStore
+    Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
+                              -WhatIf:$whatIf -Exclude $effExclude
+    Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
     Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
-                              -SkipDrivers:$SkipDrivers -IncludeFeatureUpdates:$IncludeFeatureUpdates `
-                              -IgnorePendingReboot:$IgnorePendingReboot -PendingReboot:($pending.Count -gt 0)
-    Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$SkipDefender
+                              -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
+                              -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
+                              -PendingReboot:($pending.Count -gt 0)
+    Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
 
     # ============================================================== RIEPILOGO ===
     $rebootEnd = Get-PendingRebootState
@@ -177,7 +252,7 @@ function Invoke-WinUpdateAll {
     Write-Host ''
     if ($script:RebootNeeded) {
         Write-Host "  $($script:Strings['Summary.RebootNeeded'])" -ForegroundColor Yellow
-        if (-not $CheckOnly -and -not $Auto) {
+        if (-not $CheckOnly -and -not $Auto -and -not $whatIf) {
             if (Confirm-Action -Question $script:Strings['Summary.RebootConfirm'] -DefaultNo `
                                -CheckOnly:$CheckOnly -Auto:$Auto) {
                 Write-Warn $script:Strings['Summary.RebootIn30']
@@ -197,6 +272,74 @@ function Invoke-WinUpdateAll {
     Write-Host ("  $($script:Strings['Summary.FinishedFmt'] -f (Get-Date -Format 'HH:mm:ss'))") -ForegroundColor DarkGray
     Write-Host ''
 
+    # --------------------------------------------------------- run result ---
+    $outcome = if ($script:RunAborted)     { 'aborted' }
+               elseif ($script:RunFailed) { 'failed' }
+               elseif ($script:RebootNeeded) { 'reboot-required' }
+               else { 'success' }
+
+    $phaseObj = [pscustomobject]@{}
+    foreach ($k in $script:Report.Keys) {
+        $phaseObj | Add-Member -NotePropertyName $k -NotePropertyValue $script:Report[$k]
+    }
+
+    $wingetPkgs = @()
+    $wuEntries  = @()
+    $defender   = $null
+    if ($script:PhaseData['Winget'] -and $script:PhaseData['Winget'].PSObject.Properties['Packages']) {
+        $wingetPkgs = @($script:PhaseData['Winget'].Packages)
+    }
+    if ($script:PhaseData['WindowsUpdate'] -and
+        $script:PhaseData['WindowsUpdate'].PSObject.Properties['Entries']) {
+        $wuEntries = @($script:PhaseData['WindowsUpdate'].Entries)
+    }
+    if ($script:PhaseData['Defender']) { $defender = $script:PhaseData['Defender'] }
+
+    $result = [pscustomobject]@{
+        Type               = 'WinUpdateAll.RunResult'
+        Started            = $startTime
+        Ended              = Get-Date
+        Machine            = $env:COMPUTERNAME
+        PowerShellVersion  = $PSVersionTable.PSVersion.ToString()
+        Phases             = $phaseObj
+        WingetPackages     = $wingetPkgs
+        WindowsUpdates     = $wuEntries
+        Defender           = $defender
+        Reboot             = [pscustomobject]@{
+            Required = [bool]$script:RebootNeeded
+            Blocking = @($rebootEnd.Blocking)
+            Advisory = @($rebootEnd.Advisory)
+        }
+        LogPath            = $script:LogFile
+        ReportPath         = $ReportPath
+        Outcome            = $outcome
+    }
+    $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.RunResult')
+
+    if ($ReportPath) {
+        try {
+            Export-WinUpdateAllReport -Result $result -Path $ReportPath
+            Write-Info ($script:Strings['Report.WrittenFmt'] -f $ReportPath)
+        }
+        catch {
+            Write-Err ($script:Strings['Wu.ErrorFmt'] -f $_.Exception.Message)
+            $script:RunFailed = $true
+            $result.Outcome = 'failed'
+        }
+    }
+
     try { Stop-Transcript | Out-Null } catch { }
-    if (-not $Auto) { $null = Read-Host $script:Strings['Ui.PressEnter'] }
+
+    # -Quiet: everything that was not the summary lands in the log file.
+    if ($script:Quiet -and $script:QuietBuffer.Count -gt 0 -and
+        $script:LogFile -and (Test-Path -LiteralPath $script:LogFile)) {
+        try {
+            $detail = @($script:Strings['Ui.QuietDetailHeader']) + $script:QuietBuffer.ToArray()
+            Add-Content -LiteralPath $script:LogFile -Value $detail -Encoding UTF8
+        }
+        catch { }
+    }
+
+    if (-not $Auto -and -not $whatIf) { $null = Read-Host $script:Strings['Ui.PressEnter'] }
+    return $result
 }

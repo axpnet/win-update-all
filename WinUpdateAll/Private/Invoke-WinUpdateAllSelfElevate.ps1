@@ -1,8 +1,10 @@
 function Invoke-WinUpdateAllSelfElevate {
     <#
         Relaunches the module command with UAC elevation, passing every bound
-        switch. Returns $true when the elevated process was started; $false
-        when the user cancelled the UAC prompt or the launch failed.
+        parameter: switches as -Name, valued parameters as -Name 'value'
+        (single-quoted, inner quotes doubled). Returns $true when the
+        elevated process was started; $false when the user cancelled the
+        UAC prompt or the launch failed.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -15,8 +17,22 @@ function Invoke-WinUpdateAllSelfElevate {
     $quoted   = "'" + ($psd1Path -replace "'", "''") + "'"
     $switches = @()
     foreach ($kv in $BoundParameters.GetEnumerator()) {
-        if ($kv.Value -is [switch] -and $kv.Value.IsPresent) {
-            $switches += ('-{0}' -f $kv.Key)
+        $name = [string]$kv.Key
+        $val  = $kv.Value
+        if ($val -is [switch] -or $val -is [System.Management.Automation.SwitchParameter]) {
+            if ($val.IsPresent) { $switches += ('-{0}' -f $name) }
+            continue
+        }
+        if ($null -eq $val -or "$val" -eq '') { continue }
+        if ($val -is [array]) {
+            foreach ($item in @($val)) {
+                $esc = ([string]$item) -replace "'", "''"
+                $switches += ('-{0} ''{1}''' -f $name, $esc)
+            }
+        }
+        else {
+            $esc = ([string]$val) -replace "'", "''"
+            $switches += ('-{0} ''{1}''' -f $name, $esc)
         }
     }
     $command = 'Import-Module -Name {0}; Invoke-WinUpdateAll {1}' -f $quoted, ($switches -join ' ')
