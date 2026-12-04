@@ -25,8 +25,13 @@ function Invoke-WingetPhase {
         $script:RunFailed = $true
         return
     }
+    # Under -Quiet the lists stay in the log buffer, except when an
+    # interactive prompt is about to ask about them: those lines must
+    # reach the console or the question refers to nothing visible.
+    $showList = $script:Quiet -and -not $CheckOnly -and -not $Auto -and -not $WhatIf
+
     if ($Exclude.Count) {
-        Write-Step ($script:Strings['Winget.ExcludedFmt'] -f $Exclude.Count)
+        Write-Step ($script:Strings['Winget.ExcludedFmt'] -f $Exclude.Count) -ToConsole:$showList
     }
 
     Write-Step $script:Strings['Winget.UpdateSources']
@@ -42,7 +47,7 @@ function Invoke-WingetPhase {
 
     Write-Info ''
     $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
-                  ForEach-Object { Write-Info "   $_" }
+                  ForEach-Object { Write-Info "   $_" -ToConsole:$showList }
     Write-Info ''
 
     if ($before.Count -eq 0) {
@@ -52,7 +57,7 @@ function Invoke-WingetPhase {
         return
     }
 
-    Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White
+    Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White -ToConsole:$showList
 
     if ($WhatIf -and -not $CheckOnly) {
         Write-Step ($script:Strings['Winget.WhatIfStep'] -f $before.Count)
