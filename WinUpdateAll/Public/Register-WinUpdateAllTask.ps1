@@ -68,6 +68,12 @@ function Register-WinUpdateAllTask {
         $ReportPath = Join-Path $env:LOCALAPPDATA 'WinUpdateAll\Reports\WinUpdateAll-report.json'
     }
 
+    # The task runs with RunLevel Highest, so registration needs an
+    # elevated session. -WhatIf stays usable unelevated.
+    if (-not [bool]$WhatIfPreference -and -not (Test-WinUpdateAllElevated)) {
+        throw $script:Strings['Task.AdminRequired']
+    }
+
     $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                  "Import-Module -Name '$($psd1 -replace "'", "''")'; " +

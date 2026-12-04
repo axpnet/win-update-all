@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf: rimuoverei l''attività pianificata "{0}".'
     'Task.Action.Register'    = 'registrare l''attività pianificata'
     'Task.Action.Unregister'  = 'rimuovere l''attività pianificata'
+    'Task.AdminRequired'     = 'Operazione non riuscita: serve una sessione elevata. Riavvia PowerShell come amministratore.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Collegamento creato: {0}'

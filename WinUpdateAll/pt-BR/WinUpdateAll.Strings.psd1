@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf: removeria a tarefa agendada "{0}".'
     'Task.Action.Register'    = 'registrar a tarefa agendada'
     'Task.Action.Unregister'  = 'remover a tarefa agendada'
+    'Task.AdminRequired'     = 'Operação não realizada: é necessária uma sessão elevada. Reinicie o PowerShell como administrador.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Atalho criado: {0}'

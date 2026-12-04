@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf: would remove scheduled task "{0}".'
     'Task.Action.Register'    = 'register the scheduled task'
     'Task.Action.Unregister'  = 'remove the scheduled task'
+    'Task.AdminRequired'     = 'This operation requires an elevated session: relaunch PowerShell as Administrator.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Shortcut created: {0}'

@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf: würde geplante Aufgabe "{0}" entfernen.'
     'Task.Action.Register'    = 'die geplante Aufgabe registrieren'
     'Task.Action.Unregister'  = 'die geplante Aufgabe entfernen'
+    'Task.AdminRequired'     = 'Vorgang nicht möglich: eine erhöhte Sitzung ist erforderlich. Starte PowerShell als Administrator neu.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Verknüpfung erstellt: {0}'

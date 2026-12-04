@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf: eliminaría la tarea programada "{0}".'
     'Task.Action.Register'    = 'registrar la tarea programada'
     'Task.Action.Unregister'  = 'eliminar la tarea programada'
+    'Task.AdminRequired'     = 'Operación no realizada: se requiere una sesión elevada. Vuelve a abrir PowerShell como administrador.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Acceso directo creado: {0}'

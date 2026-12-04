@@ -254,6 +254,7 @@
     'Task.WhatIfUnregisterFmt' = 'WhatIf : supprimerait la tâche planifiée "{0}".'
     'Task.Action.Register'    = 'enregistrer la tâche planifiée'
     'Task.Action.Unregister'  = 'supprimer la tâche planifiée'
+    'Task.AdminRequired'     = 'Opération impossible : une session élevée est requise. Relancez PowerShell en tant quadministrateur.'
 
     # Desktop shortcut
     'Shortcut.CreatedFmt'     = 'Raccourci créé : {0}'
