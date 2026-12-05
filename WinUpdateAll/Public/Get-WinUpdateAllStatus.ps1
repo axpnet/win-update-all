@@ -67,7 +67,9 @@ function Get-WinUpdateAllStatus {
             $items = for ($i = 0; $i -lt $hist.Count; $i++) {
                 $e = $hist.Item($i)
                 [pscustomobject]@{
-                    Date       = [datetime]$e.Date
+                    # IUpdateHistoryEntry.Date is UTC with Kind Unspecified:
+                    # mark it UTC, then show it in local time.
+                    Date       = [datetime]::SpecifyKind([datetime]$e.Date, 'Utc').ToLocalTime()
                     Operation  = [int]$e.Operation
                     ResultCode = [int]$e.ResultCode
                 }
