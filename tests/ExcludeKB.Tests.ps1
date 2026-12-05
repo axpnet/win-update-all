@@ -169,7 +169,8 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                 param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
                 $null = $Label, $Work, $LimitMinutes, $HeartbeatSeconds
                 if ($Label -eq 'Windows Update search') {
-                    $script:WuMapUpdate = $ArgumentList[1]
+                    # the job receives the mapper as source text
+                    $script:WuMapUpdate = [scriptblock]::Create([string]$ArgumentList[1])
                 }
                 return [pscustomobject]@{
                     Output = @(); Status = @(); TimedOut = $false
@@ -209,6 +210,66 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             # neither: empty
             $e4 = & $script:WuMapUpdate (& $fake 'Update without any KB' $null) $catId
             $e4.KB | Should -Be ''
+        }
+    }
+
+    It 'runs the real search job body in a separate process (Start-Job)' {
+        # Regression: a scriptblock passed through Start-Job -ArgumentList
+        # arrives as a string, and the job then tried to run its whole
+        # source as a command name. Run the real job body with a fake
+        # Windows Update session, in a real job.
+        InModuleScope WinUpdateAll {
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $LimitMinutes, $HeartbeatSeconds
+                if ($Label -eq 'Windows Update search') {
+                    $script:WuWork = $Work
+                    $script:WuArgs = $ArgumentList
+                }
+                return [pscustomobject]@{
+                    Output = @(); Status = @(); TimedOut = $false
+                    Error = $null; Seconds = 1 }
+            }
+            Invoke-WuPhase -CheckOnly -Auto
+
+            $fakeSession = {
+                # Shadows the cmdlet inside the test job only, to hand the
+                # real job body a fake Windows Update session.
+                function New-Object {
+                    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '')]
+                    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+                    param([string]$ComObject)
+                    $null = $ComObject
+                    $upd = [pscustomobject]@{
+                        Title           = 'Cumulative update'
+                        Identity        = [pscustomobject]@{ UpdateID = 'id-1' }
+                        Type            = 1
+                        Categories      = [pscustomobject]@{ Count = 0 }
+                        KBArticleIDs    = '5000001'
+                        MaxDownloadSize = 1MB
+                        IsDownloaded    = $false
+                    }
+                    $updates = [pscustomobject]@{ Count = 1; One = $upd }
+                    $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $null = $i; $this.One }
+                    $result = [pscustomobject]@{ Updates = $updates }
+                    $searcher = [pscustomobject]@{ Result = $result }
+                    $searcher | Add-Member -MemberType ScriptMethod -Name Search -Value { param($q) $null = $q; $this.Result }
+                    $session = [pscustomobject]@{ ClientApplicationID = ''; Searcher = $searcher }
+                    $session | Add-Member -MemberType ScriptMethod -Name CreateUpdateSearcher -Value { $this.Searcher }
+                    $session
+                }
+            }
+            $job = Start-Job -InitializationScript $fakeSession -ScriptBlock $script:WuWork `
+                             -ArgumentList $script:WuArgs
+            try {
+                $out = @(Receive-Job -Job $job -Wait -ErrorAction Stop)
+            }
+            finally {
+                Remove-Job -Job $job -Force
+            }
+            $out.Count | Should -Be 1
+            $out[0].KB | Should -Be 'KB5000001'
+            $out[0].UpdateID | Should -Be 'id-1'
         }
     }
 
