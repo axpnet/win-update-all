@@ -431,6 +431,20 @@ not stop work already handed to the Windows Update service, which may finish
 in the background. The winget package-list scan and the check after the
 upgrade have no limit of their own yet.
 
+### Progress bars
+
+Interactive runs show standard `Write-Progress` bars: an overall "WinUpdateAll"
+bar tracks the four phases, and each long phase gets its own bar. Windows Update
+shows download and install percent (overall and per update), winget shows
+"n of m: package" while upgrading one package at a time. Progress is relayed
+out of the background jobs to the console on both Windows PowerShell 5.1 and
+PowerShell 7.
+
+Bars are off under `-Quiet` (the scheduled task uses it), when the console
+output is redirected, or when `$ProgressPreference = 'SilentlyContinue'` is
+set. They never go to the log file; the heartbeat lines stay as they are.
+Store and Defender report heartbeats only, no percent exists for them.
+
 ### Pending reboot
 
 Before Windows Update runs, two registry keys are checked:

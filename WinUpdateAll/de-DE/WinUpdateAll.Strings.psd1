@@ -34,6 +34,12 @@
     # Job runner
     'Job.Heartbeat'           = '{0}: läuft seit {1:hh\:mm\:ss}  (Fenster nicht schließen)'
 
+    # Progress bars
+    'Progress.Activity'       = 'WinUpdateAll'
+    'Progress.PhaseFmt'       = 'Phase {0} von {1}: {2}'
+    'Progress.ItemFmt'        = '{0} von {1}: {2}'
+    'Progress.PctFmt'         = '{0}%'
+
     # Confirm-Action
     'Confirm.CheckOnly'       = 'CheckOnly-Modus aktiv: es wird nichts installiert.'
     'Confirm.WhatIf'          = 'WhatIf-Modus aktiv: es wird nichts installiert.'
@@ -101,6 +107,7 @@
     'Winget.BackendFallbackFmt' = 'Das winget-Client-Backend ist fehlgeschlagen ({0}); Rückfall auf Textanalyse.'
     'Winget.ClientMissing'    = 'Das Modul Microsoft.WinGet.Client ist nicht installiert'
     'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
+    'Winget.Progress.Activity' = 'Pakete werden aktualisiert'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Auf Wunsch übersprungen (-SkipStore).'
@@ -161,6 +168,9 @@
     'Wu.Job.Empty'            = 'keines der gewählten Updates wird noch angeboten'
     'Wu.Job.NoDownload'       = 'kein Update erfolgreich heruntergeladen'
     'Wu.Job.Busy'             = 'die Windows-Update-Engine ist bereits beschäftigt'
+    'Wu.Progress.Download'    = 'Updates werden heruntergeladen'
+    'Wu.Progress.Install'     = 'Updates werden installiert'
+    'Wu.Job.AsyncFallbackFmt' = '::asynchroner Fortschritt nicht verfügbar ({0}); mache ohne Prozent weiter'
 
     # HResult meanings (key suffix is the hex code)
     'HResult.0x00000000'      = 'erfolgreich'

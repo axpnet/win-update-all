@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Real `Write-Progress` bars for interactive runs on Windows PowerShell 5.1
+  and PowerShell 7: an overall "WinUpdateAll" bar tracks the four phases,
+  Windows Update download and install show percent (overall and per update)
+  through the WUA asynchronous API with a synchronous fallback, and winget
+  upgrades packages one by one with an "n of m" bar. Bars stay off under
+  `-Quiet`, on redirected output and when `$ProgressPreference` is
+  `SilentlyContinue`; they never reach the log file.
 - WinUpdateAll tells you when WinUpdateAll itself is out of date. At most
   once a day it asks the PowerShell Gallery for the latest stable version
   (5 second timeout, cached in
@@ -28,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing, creating nothing. The `powershell` config key (`'5.1'` or
   `'7'`, default `'5.1'`) is the fallback; the parameter wins.
 
+### Changed
+
+- winget packages are upgraded one at a time (`winget upgrade --id <id>
+  --exact`) instead of `winget upgrade --all`, inside the same single
+  watched job and 45-minute limit, so the progress bar can name the
+  package being installed. The outcome is still checked by the re-scan.
+
 ### Fixed
 
 - The console window and buffer are resized only when the run owns its
@@ -40,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count, not the message text; the raw output stays in the log file.
 - `Get-WinUpdateAllStatus` shows `LastSuccessfulWuInstall` in local time
   instead of UTC.
+- `ModuleVersion` is read from the running module: with two versions
+  loaded in one session it showed `System.Object[]`.
+- A first `-WhatIf` run creates WinUpdateAll's own log folder instead of
+  printing `What if` lines for it and running without a log.
 
 ## [0.2.1] - 2026-12-05
 
