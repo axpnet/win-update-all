@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Get-WinUpdateAllStatus` shows `LastSuccessfulWuInstall` in local time
+  instead of UTC.
+
 ## [0.2.1] - 2026-12-05
 
 ### Fixed
