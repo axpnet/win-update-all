@@ -67,6 +67,9 @@ function Invoke-Watched {
             if ($null -ne $records) {
                 for ($i = $progressSeen; $i -lt $records.Count; $i++) {
                     $rec  = $records[$i]
+                    # Activity id 0 is PowerShell's own record (5.1: preparing
+                    # modules for first use), not the job's: skip it.
+                    if ([int]$rec.ActivityId -lt 1) { continue }
                     $rid  = $ProgressId + [int]$rec.ActivityId - 1
                     $progressIds[$rid] = [string]$rec.Activity
                     Write-ProgressBar -Activity ([string]$rec.Activity) `
@@ -120,6 +123,7 @@ function Invoke-Watched {
         if ($null -ne $records) {
             for ($i = $progressSeen; $i -lt $records.Count; $i++) {
                 $rec  = $records[$i]
+                if ([int]$rec.ActivityId -lt 1) { continue }
                 $rid  = $ProgressId + [int]$rec.ActivityId - 1
                 $progressIds[$rid] = [string]$rec.Activity
                 Write-ProgressBar -Activity ([string]$rec.Activity) `

@@ -119,6 +119,35 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'does not relay records with activity id 0 (PowerShell own record)' {
+        InModuleScope WinUpdateAll {
+            $script:ProgressUi = $true
+            $script:Quiet      = $false
+            $calls = New-Object System.Collections.ArrayList
+            Mock Write-Progress {
+                param($Activity, $Status, $PercentComplete, $CurrentOperation,
+                      $Id, $ParentId, $Completed)
+                $null = $Status, $PercentComplete, $CurrentOperation, $ParentId, $Completed
+                [void]$calls.Add([pscustomobject]@{ Activity = $Activity; Id = $Id })
+            }
+            try {
+                $r = Invoke-Watched -Label 'zero job' -ProgressId 10 -Work {
+                    Write-Progress -Activity 'zero' -PercentComplete 5 -Id 0
+                    Write-Progress -Activity 'inner' -PercentComplete 50 -Id 1
+                    'done'
+                }
+                $r.Error | Should -BeNullOrEmpty
+                @($calls | Where-Object { $_.Activity -eq 'inner' }).Count |
+                    Should -BeGreaterThan 0
+                @($calls | Where-Object { $_.Activity -eq 'zero' -or $_.Id -eq 9 }).Count |
+                    Should -Be 0
+            }
+            finally {
+                $script:ProgressUi = $null
+            }
+        }
+    }
+
     It 'draws no bars when progress UI is off or the run is quiet' {
         InModuleScope WinUpdateAll {
             $calls = New-Object System.Collections.ArrayList
