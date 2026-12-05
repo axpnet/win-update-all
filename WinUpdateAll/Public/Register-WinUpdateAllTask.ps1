@@ -74,9 +74,9 @@ function Register-WinUpdateAllTask {
         throw $script:Strings['Task.AdminRequired']
     }
 
-    $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
+    $importPath = Get-WinUpdateAllImportPath
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-                 "Import-Module -Name '$($psd1 -replace "'", "''")'; " +
+                 "Import-Module -Name '$($importPath -replace "'", "''")'; " +
                  "Invoke-WinUpdateAll -Auto -Quiet -ReportPath '$($ReportPath -replace "'", "''")'" +
                  $(if ($IncludeFeatureUpdates) { ' -IncludeFeatureUpdates' } else { '' }))
     $actionLine = "powershell.exe " + ($argList -join ' ')

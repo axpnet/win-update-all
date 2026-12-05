@@ -33,9 +33,9 @@ function New-WinUpdateAllShortcut {
     }
     $lnkPath = Join-Path $Path $Name
 
-    $psd1 = Join-Path $script:ModuleRoot 'WinUpdateAll.psd1'
+    $importPath = Get-WinUpdateAllImportPath
     $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $arguments = '-NoProfile -ExecutionPolicy Bypass -Command "Import-Module -Name ''{0}''; Invoke-WinUpdateAll -ClearScreen"' -f ($psd1 -replace "'", "''")
+    $arguments = '-NoProfile -ExecutionPolicy Bypass -Command "Import-Module -Name ''{0}''; Invoke-WinUpdateAll -ClearScreen"' -f ($importPath -replace "'", "''")
 
     if (-not $PSCmdlet.ShouldProcess($lnkPath, $script:Strings['Shortcut.Action.Create'])) {
         Write-Info ($script:Strings['Shortcut.WhatIfFmt'] -f $lnkPath, $psExe, $arguments)
@@ -46,14 +46,28 @@ function New-WinUpdateAllShortcut {
         $null = New-Item -ItemType Directory -Path $Path -Force
     }
 
+    # The icon must outlive the module folder: a Gallery install lives in a
+    # version folder that Update-Module removes, so a copy under
+    # %LOCALAPPDATA% is what the shortcut points at.
+    $iconReady = $false
+    $iconDst   = Join-Path $env:LOCALAPPDATA 'WinUpdateAll\WinUpdateAll.ico'
+    try {
+        $iconSrc = Join-Path $script:ModuleRoot 'WinUpdateAll.ico'
+        if (Test-Path -LiteralPath $iconSrc) {
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $iconDst) -Force
+            Copy-Item -LiteralPath $iconSrc -Destination $iconDst -Force
+            $iconReady = $true
+        }
+    }
+    catch { }
+
     $shell = New-Object -ComObject WScript.Shell
     $lnk   = $shell.CreateShortcut($lnkPath)
     $lnk.TargetPath       = $psExe
     $lnk.Arguments        = $arguments
-    $lnk.WorkingDirectory = $script:ModuleRoot
+    $lnk.WorkingDirectory = $HOME
     $lnk.Description      = 'WinUpdateAll - full Windows update'
-    $icon = Join-Path $script:ModuleRoot 'WinUpdateAll.ico'
-    if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = "$icon,0" }
+    if ($iconReady) { $lnk.IconLocation = "$iconDst,0" }
     $lnk.Save()
 
     # The "run as administrator" flag is SLDF_RUNAS_USER (0x20) inside the
