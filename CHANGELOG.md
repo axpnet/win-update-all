@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Project logo (`assets/logo.svg`) and a Windows icon shipped with the
+  module; `New-WinUpdateAllShortcut` gives the desktop shortcut that icon,
+  and the manifest points the PowerShell Gallery at it.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

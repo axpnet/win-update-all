@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="" width="112" height="112">
+</p>
+
 # WinUpdateAll
 
 [![CI](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml/badge.svg)](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml)
