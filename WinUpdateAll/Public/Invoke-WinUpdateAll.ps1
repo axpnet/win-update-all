@@ -110,6 +110,11 @@ function Invoke-WinUpdateAll {
         actual install always goes through winget.exe. Also settable via
         the "wingetBackend" config key.
 
+    .PARAMETER SkipUpdateCheck
+        Skips the once-a-day PowerShell Gallery check that prints a
+        notice when a newer WinUpdateAll exists. Also settable via the
+        "checkForUpdate" config key; this switch wins over the file.
+
     .EXAMPLE
         Invoke-WinUpdateAll
         Checks for updates and asks for confirmation before installing.
@@ -162,6 +167,7 @@ function Invoke-WinUpdateAll {
         [string]$Language,
         [ValidateSet('auto', 'client', 'text')]
         [string]$WingetBackend,
+        [switch]$SkipUpdateCheck,
         [switch]$ClearScreen
     )
 
@@ -215,6 +221,8 @@ function Invoke-WinUpdateAll {
         Write-Warn ($script:Strings['Config.InvalidWingetBackendFmt'] -f $effWingetBackend)
         $effWingetBackend = 'auto'
     }
+    $effCheckUpdate = if ($PSBoundParameters.ContainsKey('SkipUpdateCheck')) { -not [bool]$SkipUpdateCheck }
+                       elseif ($cfg) { [bool]$cfg['checkForUpdate'] } else { $true }
     $cfgRetention  = if ($cfg) { $cfg['logRetention'] } else { $null }
     $retention     = Resolve-WinUpdateAllLogRetention -Value $cfgRetention
     # $WhatIfPreference is a plain bool when set session-wide ($true), not a
@@ -323,6 +331,31 @@ function Invoke-WinUpdateAll {
         }
     }
 
+    # ------------------------------------- module update notice ---
+    # Notify only: the module never updates itself. The Gallery is asked at
+    # most once a day (cached), a failed check changes nothing, and the
+    # notice is one summary line after the phases.
+    $moduleVersion = Get-WinUpdateAllModuleVersion
+    $latestModule  = $null
+    if ($effCheckUpdate) {
+        try { $latestModule = Get-WinUpdateAllLatestVersion } catch { $latestModule = $null }
+    }
+    if ($latestModule -and $moduleVersion) {
+        $newer = $false
+        try { $newer = ([version]$latestModule) -gt ([version]$moduleVersion) }
+        catch { }
+        if ($newer) {
+            $action = if (Test-WinUpdateAllGalleryInstall) {
+                'Update-Module WinUpdateAll'
+            }
+            else {
+                'https://github.com/axpnet/win-update-all/releases'
+            }
+            Write-Info ("  " + ($script:Strings['Update.AvailableFmt'] -f $latestModule, $action)) `
+                       -Color Yellow -ToConsole
+        }
+    }
+
     # ============================================================== RIEPILOGO ===
     $rebootEnd = Get-PendingRebootState
     if (-not $script:RebootNeeded -and @($rebootEnd.Blocking).Count) { $script:RebootNeeded = $true }
@@ -416,6 +449,8 @@ function Invoke-WinUpdateAll {
         Reboot             = $rebootResult
         LogPath            = $script:LogFile
         ReportPath         = $effReportPath
+        ModuleVersion      = $moduleVersion
+        LatestModuleVersion = $latestModule
         Outcome            = $outcome
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.RunResult')

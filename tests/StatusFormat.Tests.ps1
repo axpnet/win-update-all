@@ -50,6 +50,7 @@ Describe 'Get-WinUpdateAllStatus Windows Update service' {
             Mock Get-Service {
                 [pscustomobject]@{ Name = 'wuauserv'; Status = 'Stopped'; StartType = 'Manual' }
             }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $s.WindowsUpdateService | Should -Be 'Stopped'
             $s.WindowsUpdateServiceStartType | Should -Be 'Manual'
@@ -62,6 +63,7 @@ Describe 'Get-WinUpdateAllStatus Windows Update service' {
             Mock Get-Service {
                 [pscustomobject]@{ Name = 'wuauserv'; Status = 'Stopped'; StartType = 'Disabled' }
             }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $s.WindowsUpdateService | Should -Be 'Stopped'
             $s.WindowsUpdateServiceStartType | Should -Be 'Disabled'
@@ -74,6 +76,7 @@ Describe 'Get-WinUpdateAllStatus Windows Update service' {
             Mock Get-Service {
                 [pscustomobject]@{ Name = 'wuauserv'; Status = 'Running'; StartType = 'Automatic' }
             }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $s.WindowsUpdateService | Should -Be 'Running'
             $s.WindowsUpdateServiceStartType | Should -Be 'Automatic'
@@ -92,6 +95,7 @@ Describe 'Get-WinUpdateAllStatus Windows Update service' {
                     Advisory = @('2 pending file renames')
                 }
             }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $text = $s | Format-List * | Out-String
             $text | Should -Not -Match 'System\.Object\[\]'

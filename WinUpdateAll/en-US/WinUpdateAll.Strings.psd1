@@ -196,6 +196,9 @@
     'Summary.NoReboot'        = 'No reboot needed.'
     'Summary.FinishedFmt'     = 'Finished at {0}'
 
+    # Module update notice
+    'Update.AvailableFmt'     = 'WinUpdateAll {0} is available: {1}'
+
     # Self-test
     'SelfTest.Title'          = 'MODULE SELF-DIAGNOSTICS'
     'SelfTest.Sub1'           = 'Does not touch updates: it only tests the parts that depend on the'
@@ -300,6 +303,8 @@
     'Html.Required'           = 'Required'
     'Html.Blocking'           = 'Blocking'
     'Html.Advisory'           = 'Advisory'
+    'Html.ModuleVersion'      = 'Module version'
+    'Html.LatestModuleVersion' = 'Latest module version'
 
     # Windows Update cache reset
     'Cache.Title'             = 'Windows Update cache reset'

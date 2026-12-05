@@ -31,6 +31,7 @@ Describe 'Get-WinUpdateAllStatus install signal' {
     It 'reports WuInstallRunning from IsBusy and exposes ServicingProcessActive separately' {
         InModuleScope WinUpdateAll {
             Mock New-WuUpdateInstaller { [pscustomobject]@{ IsBusy = $true } }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $s.WuInstallRunning | Should -BeTrue
             $s.PSObject.Properties['ServicingProcessActive'] | Should -Not -BeNullOrEmpty
@@ -41,6 +42,7 @@ Describe 'Get-WinUpdateAllStatus install signal' {
     It 'reports WuInstallRunning as $null, not a guess, when IsBusy cannot be read' {
         InModuleScope WinUpdateAll {
             Mock New-WuUpdateInstaller { throw 'COM unavailable' }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             $s = Get-WinUpdateAllStatus
             $null -eq $s.WuInstallRunning | Should -BeTrue
         }

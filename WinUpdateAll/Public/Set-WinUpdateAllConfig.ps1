@@ -43,6 +43,10 @@ function Set-WinUpdateAllConfig {
         Winget scan backend: 'auto' (default), 'client' or 'text';
         empty string clears it back to 'auto'.
 
+    .PARAMETER CheckForUpdate
+        Check the PowerShell Gallery once a day for a newer WinUpdateAll
+        and print a notice. Never updates the module by itself.
+
     .PARAMETER Clear
         Deletes config.json; all settings go back to defaults.
 
@@ -71,6 +75,7 @@ function Set-WinUpdateAllConfig {
         [ValidateSet('auto', 'client', 'text')]
         [AllowEmptyString()]
         [string]$WingetBackend,
+        [bool]$CheckForUpdate,
         [switch]$Clear
     )
     $path = Get-WinUpdateAllConfigPath
@@ -97,6 +102,7 @@ function Set-WinUpdateAllConfig {
         logRetention          = 15
         language              = $null
         wingetBackend         = 'auto'
+        checkForUpdate        = $true
     }
     if ($current) {
         foreach ($k in $cfg.Keys) { $cfg[$k] = $current[$k] }
@@ -118,6 +124,9 @@ function Set-WinUpdateAllConfig {
     }
     if ($bound.ContainsKey('WingetBackend')) {
         $cfg['wingetBackend'] = $(if ($WingetBackend) { $WingetBackend } else { $null })
+    }
+    if ($bound.ContainsKey('CheckForUpdate')) {
+        $cfg['checkForUpdate'] = [bool]$CheckForUpdate
     }
 
     $json = $cfg | ConvertTo-Json -Depth 4

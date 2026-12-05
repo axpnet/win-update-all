@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- WinUpdateAll tells you when WinUpdateAll itself is out of date. At most
+  once a day it asks the PowerShell Gallery for the latest stable version
+  (5 second timeout, cached in
+  `%LOCALAPPDATA%\WinUpdateAll\update-check.json`) and prints one notice
+  line after the phases when a newer release exists. It never updates the
+  module on its own: Gallery installs get `Update-Module WinUpdateAll`,
+  clones and unzipped releases get the GitHub releases page. Skipped under
+  `-SelfTest`, opt-out with `-SkipUpdateCheck` or the `checkForUpdate`
+  config key (default `true`). `Invoke-WinUpdateAll` returns
+  `ModuleVersion` and `LatestModuleVersion`, both also in the JSON and
+  HTML reports and in `Get-WinUpdateAllStatus` (new `-SkipUpdateCheck`
+  switch there too).
+
 ### Fixed
 
 - `Get-WinUpdateAllStatus` shows `LastSuccessfulWuInstall` in local time

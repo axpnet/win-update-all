@@ -196,6 +196,9 @@
     'Summary.NoReboot'        = 'No hace falta reiniciar.'
     'Summary.FinishedFmt'     = 'Terminado a las {0}'
 
+    # Module update notice
+    'Update.AvailableFmt'     = 'WinUpdateAll {0} está disponible: {1}'
+
     # Self-test
     'SelfTest.Title'          = 'AUTODIAGNÓSTICO DEL MÓDULO'
     'SelfTest.Sub1'           = 'No toca actualizaciones: solo prueba las partes que dependen de la'
@@ -300,6 +303,8 @@
     'Html.Required'           = 'Requerido'
     'Html.Blocking'           = 'Bloqueante'
     'Html.Advisory'           = 'Recomendado'
+    'Html.ModuleVersion'      = 'Versión del módulo'
+    'Html.LatestModuleVersion' = 'Última versión del módulo'
 
     # Restablecimiento de la caché de Windows Update
     'Cache.Title'             = 'Restablecimiento de la caché de Windows Update'

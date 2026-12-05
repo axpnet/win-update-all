@@ -21,6 +21,7 @@ Describe 'Get-WinUpdateAllStatus LastSuccessfulWuInstall' {
                 $session
             }
             Mock Get-PendingRebootState { [pscustomobject]@{ Blocking = @(); Advisory = @() } }
+            Mock Get-WinUpdateAllLatestVersion { $null }
 
             $status = Get-WinUpdateAllStatus
             $expected = [TimeZoneInfo]::ConvertTimeFromUtc(

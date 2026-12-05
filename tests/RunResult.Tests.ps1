@@ -23,6 +23,7 @@ Describe 'Invoke-WinUpdateAll run result Reboot' {
                 Mock Invoke-StorePhase { }
                 Mock Invoke-WuPhase { }
                 Mock Invoke-DefenderPhase { }
+                Mock Get-WinUpdateAllLatestVersion { $null }
 
                 $r = Invoke-WinUpdateAll -WhatIf -Auto
 
