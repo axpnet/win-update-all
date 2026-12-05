@@ -210,6 +210,10 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             # neither: empty
             $e4 = & $script:WuMapUpdate (& $fake 'Update without any KB' $null) $catId
             $e4.KB | Should -Be ''
+
+            # localized title: digits before the KB marker
+            $e5 = & $script:WuMapUpdate (& $fake "Aggiornamento dell'intelligence per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0)" '') $catId
+            $e5.KB | Should -Be 'KB2267602'
         }
     }
 
@@ -240,17 +244,32 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
                     param([string]$ComObject)
                     $null = $ComObject
-                    $upd = [pscustomobject]@{
-                        Title           = 'Cumulative update'
-                        Identity        = [pscustomobject]@{ UpdateID = 'id-1' }
-                        Type            = 1
-                        Categories      = [pscustomobject]@{ Count = 0 }
-                        KBArticleIDs    = '5000001'
-                        MaxDownloadSize = 1MB
-                        IsDownloaded    = $false
+                    $mk = {
+                        param($title, $id)
+                        [pscustomobject]@{
+                            Title           = $title
+                            Identity        = [pscustomobject]@{ UpdateID = $id }
+                            Type            = 1
+                            Categories      = [pscustomobject]@{ Count = 0 }
+                            KBArticleIDs    = ''
+                            MaxDownloadSize = 10MB
+                            IsDownloaded    = $false
+                        }
                     }
-                    $updates = [pscustomobject]@{ Count = 1; One = $upd }
-                    $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $null = $i; $this.One }
+                    $updList = @(
+                        # KB only at the end of a localized (Italian) title
+                        (& $mk "Aggiornamento dell'intelligence sulla sicurezza per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0) - Canale corrente (Generico)" 'id-it'),
+                        # KB glued to the letters, English title
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.621.0)' 'id-en'),
+                        # KB separated from the letters by a space
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB 3355443 (Version 1.463.621.0)' 'id-en2'),
+                        # no KB anywhere
+                        (& $mk 'Aggiornamento cumulativo per Windows' 'id-none'),
+                        # a version number and a size, but no KB
+                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver')
+                    )
+                    $updates = [pscustomobject]@{ Count = $updList.Count; List = $updList }
+                    $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $this.List[$i] }
                     $result = [pscustomobject]@{ Updates = $updates }
                     $searcher = [pscustomobject]@{ Result = $result }
                     $searcher | Add-Member -MemberType ScriptMethod -Name Search -Value { param($q) $null = $q; $this.Result }
@@ -267,9 +286,17 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             finally {
                 Remove-Job -Job $job -Force
             }
-            $out.Count | Should -Be 1
-            $out[0].KB | Should -Be 'KB5000001'
-            $out[0].UpdateID | Should -Be 'id-1'
+            $out.Count | Should -Be 5
+            $out[0].KB | Should -Be 'KB2267602'
+            $out[0].UpdateID | Should -Be 'id-it'
+            $out[1].KB | Should -Be 'KB2267602'
+            $out[1].UpdateID | Should -Be 'id-en'
+            $out[2].KB | Should -Be 'KB3355443'
+            $out[2].UpdateID | Should -Be 'id-en2'
+            $out[3].KB | Should -Be ''
+            $out[3].UpdateID | Should -Be 'id-none'
+            $out[4].KB | Should -Be ''
+            $out[4].UpdateID | Should -Be 'id-ver'
         }
     }
 

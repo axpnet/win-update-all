@@ -62,8 +62,18 @@ function Invoke-WuPhase {
             if ($mKb.Success) { $kb = 'KB' + $mKb.Value }
         }
         if (-not $kb) {
-            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
-            if ($m.Success) { $kb = $m.Value.ToUpper() }
+            # Localized titles do not always write "KBnnnn": Defender
+            # intelligence updates end with "-2267602 KB" or carry
+            # "KB 2267602". KB numbers are 6 to 8 digits; the lookarounds
+            # keep version numbers (1.463.621.0) and sizes (1478.4 MB)
+            # from matching.
+            $m = [regex]::Match([string]$u.Title,
+                '(?<![A-Za-z0-9])KB\s*(\d{6,8})(?![\d.])|(?<![\d.])(\d{6,8})\s*KB(?![A-Za-z0-9])',
+                'IgnoreCase')
+            if ($m.Success) {
+                $digits = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+                $kb = 'KB' + $digits
+            }
         }
         [pscustomobject]@{
             Title      = [string]$u.Title
