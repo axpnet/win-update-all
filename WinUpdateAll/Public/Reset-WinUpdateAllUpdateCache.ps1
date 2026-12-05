@@ -29,6 +29,9 @@ function Reset-WinUpdateAllUpdateCache {
         Out of scope on purpose: re-registering DLLs, winsock reset,
         BITS .dat files, the registry and group policy.
 
+    .PARAMETER Language
+        Overrides the display language for this call (see Languages).
+
     .EXAMPLE
         Reset-WinUpdateAllUpdateCache -WhatIf
         Shows what would be stopped, renamed and started.
@@ -38,9 +41,11 @@ function Reset-WinUpdateAllUpdateCache {
         Runs the repair without prompts (still needs admin).
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    param()
+    param(
+        [string]$Language
+    )
 
-    Set-WinUpdateAllCulture -Culture $null
+    Set-WinUpdateAllCulture -Culture $Language
 
     $started   = Get-Date
     $whatIf    = [bool]$WhatIfPreference
