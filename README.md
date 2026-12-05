@@ -149,6 +149,7 @@ Defender.
 | `-ReportPath <file>` | Writes a `.json` or `.html` report at the end. Other extensions are refused. |
 | `-Quiet` | Keeps only prompts and the summary on the console; details go to the log. |
 | `-Language <culture>` | Display language for this run. |
+| `-ClearScreen` | Clears the console before the run. The desktop shortcut uses it; from a terminal the screen is left as it is. |
 | `-SelfTest` | Runs the self-diagnostics instead of updating (same checks as `Test-WinUpdateAll`). |
 
 ```powershell
@@ -279,7 +280,8 @@ How the task runs:
 ### Desktop shortcut
 
 `New-WinUpdateAllShortcut` creates a shortcut that opens an interactive run
-in Windows PowerShell 5.1 and asks for elevation when launched.
+in Windows PowerShell 5.1 and asks for elevation when launched. It starts
+the run on a clean window (`-ClearScreen`).
 
 ```powershell
 New-WinUpdateAllShortcut                        # WinUpdateAll.lnk on the desktop

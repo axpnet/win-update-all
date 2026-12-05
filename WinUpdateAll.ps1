@@ -24,6 +24,7 @@ param(
     [string[]]$ExcludeKB,
     [string]$ReportPath,
     [switch]$Quiet,
+    [switch]$ClearScreen,
     [string]$Language,
     [ValidateSet('auto', 'client', 'text')]
     [string]$WingetBackend

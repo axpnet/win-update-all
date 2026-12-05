@@ -93,6 +93,11 @@ function Invoke-WinUpdateAll {
         Only the summary stays on the console; every other line is written
         to the log file instead.
 
+    .PARAMETER ClearScreen
+        Clears the console before the run starts. The desktop shortcut
+        passes it; without it the command leaves the screen as it is, so
+        output already in the terminal stays visible.
+
     .PARAMETER Language
         UI culture override (for example 'it-IT', 'de-DE'). Unknown values
         fall back to en-US. Also settable via the "language" config key.
@@ -156,7 +161,8 @@ function Invoke-WinUpdateAll {
         [switch]$Quiet,
         [string]$Language,
         [ValidateSet('auto', 'client', 'text')]
-        [string]$WingetBackend
+        [string]$WingetBackend,
+        [switch]$ClearScreen
     )
 
     # ------------------------------------------------------------- config ---
@@ -260,9 +266,11 @@ function Invoke-WinUpdateAll {
 
     $startTime = Get-Date
 
-    # In pwsh 7 Clear-Host moves the cursor through RawUI and with redirected
-    # output raises "Invalid handle": it did not happen in 5.1
-    try { Clear-Host } catch { }
+    # Only on request (the desktop shortcut asks for it): run from a terminal
+    # the command must not wipe what the user had on screen. In pwsh 7
+    # Clear-Host moves the cursor through RawUI and with redirected output
+    # raises "Invalid handle": it did not happen in 5.1.
+    if ($ClearScreen) { try { Clear-Host } catch { } }
     Write-Info ''
     Write-Info "  $($script:Strings['Ui.Banner'])" -Color White
     Write-Info "  $env:COMPUTERNAME - $(Get-Date -Format 'dddd d MMMM yyyy, HH:mm')"
