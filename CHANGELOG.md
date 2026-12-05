@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Windows Update KB fallback now reads localized titles: forms like
+  `2267602 KB`, `-2267602 KB` and `KB 2267602` normalize to `KB2267602`,
+  while version numbers and download sizes no longer match.
+- The size shown next to each found update is `MinDownloadSize` when the
+  update reports one, so a Defender intelligence update shows a few MB
+  instead of the full package (for example 1478.4 MB).
+
+### Added
+
+- `Get-WinUpdateAllStatus` returns `WindowsUpdateServiceStartType`
+  (`Automatic`, `Manual`, `Disabled` or `unknown`), and the console view
+  explains a stopped service (`Stopped (starts on demand)` or
+  `Stopped (DISABLED: Windows Update cannot run)`). `PendingReboot` also
+  renders readably under `Format-List *`.
+
+### Changed
+
+- The README install section drops the "first release" note (the module
+  is on the Gallery) and documents the NuGet provider step Windows
+  PowerShell 5.1 needs on a clean machine.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

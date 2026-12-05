@@ -68,10 +68,19 @@ Install-Module Microsoft.WinGet.Client -Scope CurrentUser
 
 ## Install
 
-From the PowerShell Gallery (available from the first release):
+From the PowerShell Gallery:
 
 ```powershell
 Install-Module WinUpdateAll -Scope CurrentUser
+```
+
+On Windows PowerShell 5.1 on a clean machine, `Install-Module` first needs
+the NuGet provider: an interactive console asks for it, a non-interactive
+run fails without it. Install it once before `Install-Module`. PowerShell 7
+does not need this step:
+
+```powershell
+Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force
 ```
 
 From a GitHub release: download `WinUpdateAll-vX.Y.Z.zip` from the
@@ -179,10 +188,12 @@ report.
 ### Get-WinUpdateAllStatus
 
 Read-only health check, no elevation needed. Shows and returns: pending
-reboot (`Required`, `Blocking` and `Advisory` reasons), Windows Update service
-state, last successful Windows Update install, Defender signature version and
-age, winget version, free space on the system drive, and two separate
-signals about servicing:
+reboot (`Required`, `Blocking` and `Advisory` reasons), Windows Update
+service state (`WindowsUpdateService`) and start type
+(`WindowsUpdateServiceStartType`: `Automatic`, `Manual`, `Disabled` or
+`unknown`), last successful Windows Update install, Defender signature
+version and age, winget version, free space on the system drive, and two
+separate signals about servicing:
 
 - `WuInstallRunning`: whether the Windows Update installer reports itself
   busy. `True`, `False`, or empty when Windows does not answer.
