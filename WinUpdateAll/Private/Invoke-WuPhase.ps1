@@ -250,7 +250,19 @@ function Invoke-WuPhase {
 
                 # The '::' status lines are localized strings produced here and
                 # passed into the job: the job is a separate process and does
-                # not see the module string table.
+                # not see the module string table. The same goes for the bar
+                # texts and for the factory that builds the COM objects: the
+                # job cannot see module functions, so the real factory is
+                # passed as source text and rebuilt inside.
+                $wuCtxSource = {
+                    $sess = New-Object -ComObject Microsoft.Update.Session
+                    $sess.ClientApplicationID = 'WinUpdateAll'
+                    [pscustomobject]@{
+                        Session       = $sess
+                        NewCollection = { New-Object -ComObject Microsoft.Update.UpdateColl }
+                    }
+                }.ToString()
+
                 $wuArgs = @()
                 $wuArgs += , $ids
                 $wuArgs += $script:Strings['Wu.Job.ReRead']
@@ -260,16 +272,25 @@ function Invoke-WuPhase {
                 $wuArgs += $script:Strings['Wu.Job.Empty']
                 $wuArgs += $script:Strings['Wu.Job.NoDownload']
                 $wuArgs += $script:Strings['Wu.Job.Busy']
+                $wuArgs += $script:Strings['Wu.Progress.Download']
+                $wuArgs += $script:Strings['Wu.Progress.Install']
+                $wuArgs += $script:Strings['Progress.ItemFmt']
+                $wuArgs += $script:Strings['Progress.PctFmt']
+                $wuArgs += $script:Strings['Wu.Job.AsyncFallbackFmt']
+                $wuArgs += $wuCtxSource
 
                 $inst = Invoke-Watched -Label 'Windows Update' -LimitMinutes $limit `
-                                       -ArgumentList $wuArgs -Work {
+                                       -ArgumentList $wuArgs -ProgressId 10 `
+                                       -ProgressParentId $script:ProgressRootId -Work {
                     param($ids, $mReRead, $mDownloading, $mDownloadDone, $mInstalling,
-                          $mEmpty, $mNoDownload, $mBusy)
-                    $s = New-Object -ComObject Microsoft.Update.Session
-                    $s.ClientApplicationID = 'WinUpdateAll'
+                          $mEmpty, $mNoDownload, $mBusy,
+                          $actDownload, $actInstall, $itemFmt, $pctFmt, $mAsyncFail,
+                          $ctxSource)
+                    $ctx = & ([scriptblock]::Create($ctxSource))
+                    $s   = $ctx.Session
                     $mReRead
                     $r    = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
-                    $coll = New-Object -ComObject Microsoft.Update.UpdateColl
+                    $coll = & $ctx.NewCollection
                     for ($i = 0; $i -lt $r.Updates.Count; $i++) {
                         $u = $r.Updates.Item($i)
                         if ($ids -notcontains [string]$u.Identity.UpdateID) { continue }
@@ -283,10 +304,97 @@ function Invoke-WuPhase {
                     $mDownloading -f $coll.Count
                     $d = $s.CreateUpdateDownloader()
                     $d.Updates = $coll
-                    $dr = $d.Download()
+
+                    # WUA async API: BeginDownload/BeginInstall hand back a job
+                    # object; IsCompleted/GetProgress are polled and EndDownload/
+                    # EndInstall return the same result objects the synchronous
+                    # calls do. The Begin methods want callback objects on two
+                    # IUnknown interfaces: PowerShell cannot implement COM
+                    # interfaces, so tiny types are compiled with Add-Type. If
+                    # that or the Begin call itself fails, the synchronous path
+                    # below runs exactly as before (heartbeat only).
+                    $callbacks = $null
+                    try {
+                        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinUpdateAllWuaCallbacks
+{
+    // Public member so Windows PowerShell 5.1 Add-Type does not warn that
+    // the generated type has no public properties or methods.
+    public const int Version = 1;
+    [ComImport, Guid("8c3f1cdd-6173-4591-aebd-a56a53ca77c1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IDownloadProgressChangedCallback { void Invoke(IntPtr downloadJob, IntPtr callbackArgs); }
+    [ComImport, Guid("77254866-9f5b-4c8e-b9e2-c77a8530d64b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IDownloadCompletedCallback { void Invoke(IntPtr downloadJob, IntPtr callbackArgs); }
+    [ComImport, Guid("e01402d5-f8da-43ba-a012-38894bd048f1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IInstallationProgressChangedCallback { void Invoke(IntPtr installationJob, IntPtr callbackArgs); }
+    [ComImport, Guid("45f4f6f3-d602-4f98-9a8a-3efa152ad2d3"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IInstallationCompletedCallback { void Invoke(IntPtr installationJob, IntPtr callbackArgs); }
+    public class DownloadProgressChanged : IDownloadProgressChangedCallback { public void Invoke(IntPtr j, IntPtr a) { } }
+    public class DownloadCompleted : IDownloadCompletedCallback { public void Invoke(IntPtr j, IntPtr a) { } }
+    public class InstallationProgressChanged : IInstallationProgressChangedCallback { public void Invoke(IntPtr j, IntPtr a) { } }
+    public class InstallationCompleted : IInstallationCompletedCallback { public void Invoke(IntPtr j, IntPtr a) { } }
+}
+'@ -ErrorAction Stop
+                        $callbacks = [pscustomobject]@{
+                            DownloadProgress = [WinUpdateAllWuaCallbacks+DownloadProgressChanged]::new()
+                            DownloadDone     = [WinUpdateAllWuaCallbacks+DownloadCompleted]::new()
+                            InstallProgress  = [WinUpdateAllWuaCallbacks+InstallationProgressChanged]::new()
+                            InstallDone      = [WinUpdateAllWuaCallbacks+InstallationCompleted]::new()
+                        }
+                    }
+                    catch { $callbacks = $null }
+
+                    $dr = $null
+                    $dlJob = $null
+                    try {
+                        if ($callbacks) {
+                            $dlJob = $d.BeginDownload($callbacks.DownloadProgress,
+                                                      $callbacks.DownloadDone, $null)
+                        }
+                        else {
+                            $dlJob = $d.BeginDownload($null, $null, $null)
+                        }
+                        if ($null -eq $dlJob) { throw 'BeginDownload returned no job object' }
+                    }
+                    catch {
+                        $mAsyncFail -f $_.Exception.Message
+                        $dlJob = $null
+                    }
+                    if ($dlJob) {
+                        $done = $false
+                        while (-not $done) {
+                            Start-Sleep -Milliseconds 500
+                            try {
+                                $p = $dlJob.GetProgress()
+                            }
+                            catch { $p = $null }
+                            if ($null -ne $p) {
+                                $idx = 0
+                                try { $idx = [int]$p.CurrentUpdateIndex } catch { $idx = 0 }
+                                $idx1 = [math]::Max(1, [math]::Min($coll.Count, $idx + 1))
+                                $title = ''
+                                try { $title = [string]$coll.Item($idx).Title } catch { }
+                                $pct = 0
+                                try { $pct = [math]::Max(0, [math]::Min(100, [int]$p.PercentComplete)) } catch { }
+                                $cur = 0
+                                try { $cur = [math]::Max(0, [math]::Min(100, [int]$p.CurrentUpdatePercentComplete)) } catch { }
+                                Write-Progress -Activity $actDownload -Id 1 `
+                                    -Status ($itemFmt -f $idx1, $coll.Count, $title) `
+                                    -PercentComplete $pct `
+                                    -CurrentOperation ($pctFmt -f $cur)
+                            }
+                            try { $done = [bool]$dlJob.IsCompleted } catch { $done = $true }
+                        }
+                        $dr = $d.EndDownload($dlJob)
+                    }
+                    else {
+                        $dr = $d.Download()
+                    }
                     $mDownloadDone -f $dr.ResultCode
 
-                    $toInstall = New-Object -ComObject Microsoft.Update.UpdateColl
+                    $toInstall = & $ctx.NewCollection
                     $titles    = @()
                     $updIds    = @()
                     for ($i = 0; $i -lt $coll.Count; $i++) {
@@ -308,7 +416,53 @@ function Invoke-WuPhase {
                     }
                     $mInstalling -f $toInstall.Count
                     $inst.Updates = $toInstall
-                    $ir  = $inst.Install()
+
+                    $ir = $null
+                    $ijob = $null
+                    try {
+                        if ($callbacks) {
+                            $ijob = $inst.BeginInstall($callbacks.InstallProgress,
+                                                       $callbacks.InstallDone, $null)
+                        }
+                        else {
+                            $ijob = $inst.BeginInstall($null, $null, $null)
+                        }
+                        if ($null -eq $ijob) { throw 'BeginInstall returned no job object' }
+                    }
+                    catch {
+                        $mAsyncFail -f $_.Exception.Message
+                        $ijob = $null
+                    }
+                    if ($ijob) {
+                        $done = $false
+                        while (-not $done) {
+                            Start-Sleep -Milliseconds 500
+                            try {
+                                $p = $ijob.GetProgress()
+                            }
+                            catch { $p = $null }
+                            if ($null -ne $p) {
+                                $idx = 0
+                                try { $idx = [int]$p.CurrentUpdateIndex } catch { $idx = 0 }
+                                $idx1 = [math]::Max(1, [math]::Min($toInstall.Count, $idx + 1))
+                                $title = ''
+                                try { $title = [string]$toInstall.Item($idx).Title } catch { }
+                                $pct = 0
+                                try { $pct = [math]::Max(0, [math]::Min(100, [int]$p.PercentComplete)) } catch { }
+                                $cur = 0
+                                try { $cur = [math]::Max(0, [math]::Min(100, [int]$p.CurrentUpdatePercentComplete)) } catch { }
+                                Write-Progress -Activity $actInstall -Id 2 `
+                                    -Status ($itemFmt -f $idx1, $toInstall.Count, $title) `
+                                    -PercentComplete $pct `
+                                    -CurrentOperation ($pctFmt -f $cur)
+                            }
+                            try { $done = [bool]$ijob.IsCompleted } catch { $done = $true }
+                        }
+                        $ir = $inst.EndInstall($ijob)
+                    }
+                    else {
+                        $ir = $inst.Install()
+                    }
                     $per = @()
                     for ($i = 0; $i -lt $toInstall.Count; $i++) {
                         $ur = $ir.GetUpdateResult($i)
