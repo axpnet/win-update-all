@@ -15,7 +15,8 @@
         'Register-WinUpdateAllTask',
         'Unregister-WinUpdateAllTask',
         'New-WinUpdateAllShortcut',
-        'Get-WinUpdateAllHistory'
+        'Get-WinUpdateAllHistory',
+        'Reset-WinUpdateAllUpdateCache'
     )
     FormatsToProcess      = @('WinUpdateAll.Status.Format.ps1xml')
     CmdletsToExport      = @()

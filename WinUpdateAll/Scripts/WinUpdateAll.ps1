@@ -11,7 +11,8 @@
 #   0  everything fine
 #   1  something failed
 #   2  nothing failed but a reboot is required
-#   3  run aborted (no elevation, timeout of a phase, UAC cancelled)
+#   3  run aborted (no elevation, timeout of a phase, UAC cancelled,
+#      or another WinUpdateAll run already in progress)
 #
 # Example:
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinUpdateAll.ps1 -Auto -Quiet -ReportPath .\run.json
@@ -31,6 +32,7 @@ param(
     [switch]$SkipDefender,
     [switch]$SelfTest,
     [string[]]$Exclude,
+    [string[]]$ExcludeKB,
     [string]$ReportPath,
     [switch]$Quiet,
     [string]$Language,

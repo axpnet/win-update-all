@@ -25,7 +25,10 @@ function Invoke-WinUpdateAll {
         is also written to a log file.
 
         Without administrator privileges the command relaunches itself with
-        UAC, except with -CheckOnly, -WhatIf and -SelfTest.
+        UAC, except with -CheckOnly, -WhatIf and -SelfTest. Only one run
+        at a time: a second concurrent run, for example the scheduled task
+        while an interactive session is open, is refused (outcome
+        'aborted', exit code 3 through WinUpdateAll.ps1).
 
         The command returns one WinUpdateAll.RunResult object on the
         pipeline: start/end time, machine, PowerShell version, per-phase
@@ -71,6 +74,14 @@ function Invoke-WinUpdateAll {
     .PARAMETER Exclude
         Winget package Ids to leave alone (exact match). Also settable via
         the "exclude" config key; the parameter wins when both are present.
+
+    .PARAMETER ExcludeKB
+        Windows Update KB numbers to leave alone: 'KB5034441',
+        'kb5034441' and '5034441' are all accepted. Also settable via the
+        "excludeKB" config key; the parameter wins when both are present.
+        The exclusion applies to WinUpdateAll runs only: Windows Update
+        keeps offering the update and its own state is not touched (the
+        update is not hidden with IUpdate.IsHidden).
 
     .PARAMETER ReportPath
         Writes the run result to this file: .json for machine-readable
@@ -119,6 +130,10 @@ function Invoke-WinUpdateAll {
         Skips two packages and writes an HTML report.
 
     .EXAMPLE
+        Invoke-WinUpdateAll -Auto -ExcludeKB 'KB5034441','5030001'
+        Skips two Windows updates by KB number.
+
+    .EXAMPLE
         Invoke-WinUpdateAll -SelfTest
         Runs the built-in diagnostics (console, job heartbeat, time limit,
         job output encoding). Does not touch updates.
@@ -136,6 +151,7 @@ function Invoke-WinUpdateAll {
         [switch]$SkipDefender,
         [switch]$SelfTest,
         [string[]]$Exclude,
+        [string[]]$ExcludeKB,
         [string]$ReportPath,
         [switch]$Quiet,
         [string]$Language,
@@ -173,6 +189,11 @@ function Invoke-WinUpdateAll {
     # Effective values: an explicitly bound parameter always beats config.
     $effExclude    = if ($PSBoundParameters.ContainsKey('Exclude')) { @($Exclude) }
                      elseif ($cfg) { @($cfg['exclude']) } else { @() }
+    $effExcludeKB  = if ($PSBoundParameters.ContainsKey('ExcludeKB')) {
+                         @(Resolve-WinUpdateAllExcludeKB -Value $ExcludeKB) }
+                     elseif ($cfg) {
+                         @(Resolve-WinUpdateAllExcludeKB -Value @($cfg['excludeKB'])) }
+                     else { @() }
     $effSkipDrivers = if ($PSBoundParameters.ContainsKey('SkipDrivers')) { [bool]$SkipDrivers }
                       elseif ($cfg) { [bool]$cfg['skipDrivers'] } else { $false }
     $effFeature    = if ($PSBoundParameters.ContainsKey('IncludeFeatureUpdates')) { [bool]$IncludeFeatureUpdates }
@@ -265,14 +286,34 @@ function Invoke-WinUpdateAll {
         Write-Info "       $($script:Strings['Reboot.Advisory.Hint'])"
     }
 
-    Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
-                              -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
-    Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
-    Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
-                              -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
-                              -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
-                              -PendingReboot:($pending.Count -gt 0)
-    Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+    # The named mutex is the "one run at a time" guard: it also sees a run
+    # started by the scheduled task, which lives in another process where
+    # a script variable would be invisible. It is taken after the UAC
+    # relaunch decision, so the non-elevated parent never holds it while
+    # the elevated child runs, and released in finally whatever happens.
+    # A refused run ends 'aborted', which the script entry point maps to
+    # exit code 3.
+    $runMutex = Enter-WinUpdateAllMutex
+    if (-not $runMutex) {
+        Write-Err $script:Strings['Ui.RunBusy']
+        $script:RunAborted = $true
+    }
+    else {
+        try {
+            Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
+                                      -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
+            Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
+            Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
+                                      -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
+                                      -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
+                                      -ExcludeKB $effExcludeKB `
+                                      -PendingReboot:($pending.Count -gt 0)
+            Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+        }
+        finally {
+            Unlock-WinUpdateAllMutex -Mutex $runMutex
+        }
+    }
 
     # ============================================================== RIEPILOGO ===
     $rebootEnd = Get-PendingRebootState

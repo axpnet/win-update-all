@@ -34,6 +34,7 @@ function Get-WinUpdateAllConfig {
     if (-not $cfg) {
         $cfg = [ordered]@{
             exclude               = @()
+            excludeKB             = @()
             skipDrivers           = $false
             includeFeatureUpdates = $false
             skipStore             = $false
@@ -47,6 +48,7 @@ function Get-WinUpdateAllConfig {
         Path                   = $path
         FromFile               = $fromFile
         Exclude                = @($cfg['exclude'])
+        ExcludeKB              = @($cfg['excludeKB'])
         SkipDrivers            = [bool]$cfg['skipDrivers']
         IncludeFeatureUpdates  = [bool]$cfg['includeFeatureUpdates']
         SkipStore              = [bool]$cfg['skipStore']

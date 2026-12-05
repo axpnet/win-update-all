@@ -22,6 +22,7 @@ function Read-WinUpdateAllConfig {
     $allowed = @(Get-WinUpdateAllConfigKey)
     $result  = [ordered]@{
         exclude               = @()
+        excludeKB             = @()
         skipDrivers           = $false
         includeFeatureUpdates = $false
         skipStore             = $false
@@ -42,5 +43,6 @@ function Read-WinUpdateAllConfig {
         }
     }
     if ($result['exclude'] -isnot [array]) { $result['exclude'] = @($result['exclude']) }
+    if ($result['excludeKB'] -isnot [array]) { $result['excludeKB'] = @($result['excludeKB']) }
     return $result
 }

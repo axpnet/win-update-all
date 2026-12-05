@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Invoke-WinUpdateAll -ExcludeKB <kb...>` and the `excludeKB` config key
+  skip Windows Update entries by KB number (`KB5034441`, `kb5034441` or
+  `5034441`). An excluded update is never selected in any mode, appears in
+  the run result with `Result = 'excluded'` and gets one localized console
+  line. The exclusion only affects WinUpdateAll runs: Windows Update state
+  is not touched.
+- `Reset-WinUpdateAllUpdateCache` repairs a stuck Windows Update: it stops
+  `wuauserv`, `bits`, `cryptsvc` and `msiserver`, renames (never deletes)
+  `SoftwareDistribution` and `catroot2` to `.bak-yyyyMMdd-HHmmss` and
+  starts again only the services that were running before. Requires
+  elevation, refuses while an install or a WinUpdateAll run is in progress,
+  and honors `-WhatIf` and `-Confirm`. Returns a
+  `WinUpdateAll.CacheResetResult` object.
+- `Reset-WinUpdateAllUpdateCache` asks for confirmation once instead of
+  once per step: declining leaves everything untouched (`Status`
+  `cancelled`, a new value). Services that were running are always
+  started again, including running dependents of the stopped services,
+  and a service that does not come back up fails the run with a manual
+  `Start-Service` hint. A failed rename rolls back the folders already
+  renamed, and `-WhatIf` prints only the plan in the conditional form.
+
+### Changed
+
+- Two WinUpdateAll runs at the same time are now refused: `Invoke-WinUpdateAll`
+  and `Reset-WinUpdateAllUpdateCache` share the named mutex
+  `Global\WinUpdateAll.Run`, so an interactive run and a scheduled-task run
+  cannot overlap anymore (previously only runs in the same PowerShell
+  session were seen). A refused `Invoke-WinUpdateAll` ends with outcome
+  `aborted` and exit code 3; a refused reset returns `Status` `refused`.
+
+### Fixed
+
+- `-ExcludeKB` now reads the KB number from the update metadata
+  (`KBArticleIDs`) before falling back to the title: an update whose title
+  carries no `KBnnnn` can be excluded too.
+
 ## [0.1.1] - 2026-12-05
 
 First release published on the PowerShell Gallery.

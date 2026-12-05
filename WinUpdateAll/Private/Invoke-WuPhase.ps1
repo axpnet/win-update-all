@@ -9,10 +9,17 @@ function Invoke-WuPhase {
         [switch]$IncludeFeatureUpdates,
         [switch]$IgnorePendingReboot,
         [switch]$WhatIf,
+        [string[]]$ExcludeKB = @(),
         [bool]$PendingReboot = $false
     )
     $catUpgrade = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
     $entries    = New-Object System.Collections.ArrayList
+
+    # Normalized here too: the phase is also reachable through tests and
+    # the values must match the upper-case 'KB<digits>' the search emits.
+    $excludeKBList = @(Resolve-WinUpdateAllExcludeKB -Value $ExcludeKB)
+    $kbSet = @{}
+    foreach ($k in $excludeKBList) { $kbSet[$k] = $true }
 
     Write-Section $script:Strings['Section.Wu']
     if ($SkipWindowsUpdate) {
@@ -34,29 +41,50 @@ function Invoke-WuPhase {
     # interactive prompt is about to ask about it: those lines must reach
     # the console or the question refers to nothing visible.
     $showList = $script:Quiet -and -not $CheckOnly -and -not $Auto -and -not $WhatIf
+
+    # Maps one IUpdate to the entry shape used below. It is a self-contained
+    # scriptblock passed into the job through ArgumentList: the job is a
+    # separate process and cannot see module functions. The KB number comes
+    # from KBArticleIDs first (the first id, as KB<digits>): an update whose
+    # title carries no "KBnnnn" would otherwise be impossible to exclude.
+    # The title regex stays as fallback for updates without metadata.
+    $mapUpdate = {
+        param($u, $catUpgrade)
+        $up = $false
+        for ($c = 0; $c -lt $u.Categories.Count; $c++) {
+            if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
+        }
+        $kb = ''
+        $kbIds = $null
+        try { $kbIds = $u.KBArticleIDs } catch { $kbIds = $null }
+        if ($kbIds) {
+            $mKb = [regex]::Match([string]$kbIds, '\d+')
+            if ($mKb.Success) { $kb = 'KB' + $mKb.Value }
+        }
+        if (-not $kb) {
+            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
+            if ($m.Success) { $kb = $m.Value.ToUpper() }
+        }
+        [pscustomobject]@{
+            Title      = [string]$u.Title
+            UpdateID   = [string]$u.Identity.UpdateID
+            IsDriver   = ($u.Type -eq 2)
+            IsUpgrade  = $up
+            Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
+            KB         = $kb
+            SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
+            Downloaded = [bool]$u.IsDownloaded
+        }
+    }
+
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
-                             -ArgumentList @($catUpgrade) -Work {
-        param($catUpgrade)
+                             -ArgumentList @($catUpgrade, $mapUpdate) -Work {
+        param($catUpgrade, $mapUpdate)
         $s = New-Object -ComObject Microsoft.Update.Session
         $s.ClientApplicationID = 'WinUpdateAll'
         $r = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
         for ($i = 0; $i -lt $r.Updates.Count; $i++) {
-            $u  = $r.Updates.Item($i)
-            $up = $false
-            for ($c = 0; $c -lt $u.Categories.Count; $c++) {
-                if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
-            }
-            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
-            [pscustomobject]@{
-                Title      = [string]$u.Title
-                UpdateID   = [string]$u.Identity.UpdateID
-                IsDriver   = ($u.Type -eq 2)
-                IsUpgrade  = $up
-                Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
-                KB         = $(if ($m.Success) { $m.Value.ToUpper() } else { '' })
-                SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
-                Downloaded = [bool]$u.IsDownloaded
-            }
+            & $mapUpdate $r.Updates.Item($i) $catUpgrade
         }
     }
 
@@ -112,6 +140,13 @@ function Invoke-WuPhase {
                 Write-Info ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size) -ToConsole:$showList
             }
 
+            # -ExcludeKB: one localized line per skipped update; under
+            # -Quiet the line lands in the log through the UI buffer.
+            $kbSkipped = @($found | Where-Object { $_.KB -and $kbSet.ContainsKey($_.KB) })
+            foreach ($u in $kbSkipped) {
+                Write-Step ($script:Strings['Wu.ExcludeKBFmt'] -f $u.Title)
+            }
+
             $selected = @($normal)
             if ($drivers.Count) {
                 if ($SkipDrivers) {
@@ -135,14 +170,19 @@ function Invoke-WuPhase {
                 }
             }
 
+            # An excluded KB is never selected, whatever the mode: normal,
+            # drivers included, feature updates with -IncludeFeatureUpdates.
+            $selected = @($selected | Where-Object { -not ($_.KB -and $kbSet.ContainsKey($_.KB)) })
+
             if ($selected.Count -eq 0) {
                 Write-Ok $script:Strings['Wu.NothingSelected']
                 $script:Report[$script:Strings['Report.Wu']] =
                     $script:Strings['Wu.FoundNoneSelectedFmt'] -f $found.Count
                 foreach ($u in $found) {
+                    $res = if ($u.KB -and $kbSet.ContainsKey($u.KB)) { 'excluded' } else { 'skipped' }
                     [void]$entries.Add([pscustomobject]@{
                         Title = $u.Title; KB = $u.KB; Kind = $u.Kind
-                        Result = 'skipped'; ResultCode = $null; HResult = $null })
+                        Result = $res; ResultCode = $null; HResult = $null })
                 }
                 $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
                     Status = 'nothing-selected'; Entries = @($entries.ToArray()) }
@@ -153,10 +193,12 @@ function Invoke-WuPhase {
                     $script:Strings['Wu.WhatIfReportFmt'] -f $selected.Count
                 $selIds = @($selected | ForEach-Object { $_.UpdateID })
                 foreach ($u in $found) {
+                    $res = if ($u.KB -and $kbSet.ContainsKey($u.KB)) { 'excluded' }
+                           elseif ($selIds -contains $u.UpdateID) { 'would-install' }
+                           else { 'skipped' }
                     [void]$entries.Add([pscustomobject]@{
                         Title = $u.Title; KB = $u.KB; Kind = $u.Kind
-                        Result = $(if ($selIds -contains $u.UpdateID) { 'would-install' } else { 'skipped' })
-                        ResultCode = $null; HResult = $null })
+                        Result = $res; ResultCode = $null; HResult = $null })
                 }
                 $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
                     Status = 'what-if'; Entries = @($entries.ToArray()) }

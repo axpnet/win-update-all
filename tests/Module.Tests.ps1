@@ -14,7 +14,8 @@ Describe 'WinUpdateAll module' {
         $expected = @(
             'Get-WinUpdateAllConfig', 'Get-WinUpdateAllHistory', 'Get-WinUpdateAllStatus',
             'Invoke-WinUpdateAll', 'New-WinUpdateAllShortcut',
-            'Register-WinUpdateAllTask', 'Set-WinUpdateAllConfig',
+            'Register-WinUpdateAllTask', 'Reset-WinUpdateAllUpdateCache',
+            'Set-WinUpdateAllConfig',
             'Test-WinUpdateAll', 'Unregister-WinUpdateAllTask'
         )
         $exported | Should -Be $expected

@@ -23,6 +23,26 @@ Describe 'Read-WinUpdateAllConfig' {
         }
     }
 
+    It 'parses the excludeKB array' {
+        InModuleScope WinUpdateAll {
+            $path = Join-Path ([IO.Path]::GetTempPath()) ('wua-cfg-' + [guid]::NewGuid().ToString('N') + '.json')
+            '{"excludeKB":["KB5034441","5030001"]}' | Set-Content -LiteralPath $path -Encoding UTF8
+            $cfg = Read-WinUpdateAllConfig -Path $path
+            @($cfg['excludeKB']) | Should -Be @('KB5034441', '5030001')
+            Remove-Item -LiteralPath $path -Force
+        }
+    }
+
+    It 'defaults excludeKB to an empty array' {
+        InModuleScope WinUpdateAll {
+            $path = Join-Path ([IO.Path]::GetTempPath()) ('wua-cfg-' + [guid]::NewGuid().ToString('N') + '.json')
+            '{"skipStore":true}' | Set-Content -LiteralPath $path -Encoding UTF8
+            $cfg = Read-WinUpdateAllConfig -Path $path
+            @($cfg['excludeKB']) | Should -BeNullOrEmpty
+            Remove-Item -LiteralPath $path -Force
+        }
+    }
+
     It 'throws on malformed JSON' {
         InModuleScope WinUpdateAll {
             $path = Join-Path ([IO.Path]::GetTempPath()) ('wua-cfg-' + [guid]::NewGuid().ToString('N') + '.json')
@@ -47,6 +67,7 @@ Describe 'Get-WinUpdateAllConfig / Set-WinUpdateAllConfig' {
     It 'returns the default config when none exists' {
         $cfg = Get-WinUpdateAllConfig
         @($cfg.Exclude)              | Should -BeNullOrEmpty
+        @($cfg.ExcludeKB)            | Should -BeNullOrEmpty
         $cfg.SkipDrivers             | Should -BeFalse
         $cfg.IncludeFeatureUpdates   | Should -BeFalse
         $cfg.SkipStore               | Should -BeFalse
@@ -59,6 +80,13 @@ Describe 'Get-WinUpdateAllConfig / Set-WinUpdateAllConfig' {
     It 'Set-WinUpdateAllConfig -WhatIf prints JSON without writing the file' {
         $out = Set-WinUpdateAllConfig -SkipDefender:$true -WhatIf 6>&1 | Out-String
         $out | Should -Match '"skipDefender"\s*:\s*true'
+        Test-Path (Join-Path $env:APPDATA 'WinUpdateAll\config.json') | Should -BeFalse
+    }
+
+    It 'Set-WinUpdateAllConfig -ExcludeKB -WhatIf prints the excludeKB key' {
+        $out = Set-WinUpdateAllConfig -ExcludeKB 'KB5034441','5030001' -WhatIf 6>&1 | Out-String
+        $out | Should -Match '"excludeKB"\s*:\s*\['
+        $out | Should -Match 'KB5034441'
         Test-Path (Join-Path $env:APPDATA 'WinUpdateAll\config.json') | Should -BeFalse
     }
 
