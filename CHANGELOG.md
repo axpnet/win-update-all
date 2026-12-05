@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session were seen). A refused `Invoke-WinUpdateAll` ends with outcome
   `aborted` and exit code 3; a refused reset returns `Status` `refused`.
 
+### Fixed
+
+- `-ExcludeKB` now reads the KB number from the update metadata
+  (`KBArticleIDs`) before falling back to the title: an update whose title
+  carries no `KBnnnn` can be excluded too.
+
 ## [0.1.1] - 2026-12-05
 
 First release published on the PowerShell Gallery.
