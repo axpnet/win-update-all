@@ -21,9 +21,20 @@ feedback from people who use WinUpdateAll on real machines.
   fallback.
 - Time limits and heartbeats for the winget package-list scan and the
   post-upgrade re-check, which today run without them.
+- Windows' own update history next to WinUpdateAll's runs in
+  `Get-WinUpdateAllHistory`, read from Windows Update rather than from our
+  logs, so updates installed outside WinUpdateAll show up too.
+- Hiding an update in Windows itself, as an explicit and reversible
+  command, for people who want more than `-ExcludeKB` (which only affects
+  WinUpdateAll runs).
+- Finishing an install that needs several restarts: an opt-in mode that
+  resumes after the reboot and stops when nothing is left, with a clear
+  limit on the number of cycles.
 
 ## Later, only if there is demand
 
+- Running WinUpdateAll on other PCs in the network through PowerShell
+  remoting, with one combined report.
 - A small signed native launcher, or a graphical front end, built on top of
   the same module so that the console and the GUI never disagree about what
   happened. An MSIX or Microsoft Store package could follow from there.
