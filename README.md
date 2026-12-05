@@ -340,7 +340,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Auto -Quiet
 | 0 | Success (with `-SelfTest`: no check failed) |
 | 1 | Something failed (with `-SelfTest`: at least one check failed) |
 | 2 | Nothing failed, but a reboot is required |
-| 3 | Aborted: no elevation, UAC cancelled or a phase timed out |
+| 3 | Aborted: no elevation, UAC cancelled, a phase timed out or another WinUpdateAll run is already in progress |
 
 Started without elevation, the script relaunches itself through UAC and the
 first process exits with 3 while the elevated one carries on. For a

@@ -11,6 +11,7 @@
     'Ui.TranscriptMissing'    = '(transcription indisponible)'
     'Ui.NoLogFile'            = '(aucun fichier journal)'
     'Ui.QuietDetailHeader'    = '--- détail d''exécution (sortie console supprimée par -Quiet) ---'
+    'Ui.RunBusy'              = 'Une autre exécution WinUpdateAll est déjà en cours.'
     'Ui.NotEvaluated'         = 'non évalué'
     'Ui.WtSkipped'            = 'Windows Terminal détecté (WT_SESSION) : redimensionnement ignoré par choix'
     'Ui.ClassicReport'        = 'console classique : limite {0}x{1} (physique {2}x{3}), fenêtre {4}x{5} -> {6}x{7}, tampon {8}x{9} -> {10}x{11} ; {12}'

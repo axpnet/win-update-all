@@ -11,6 +11,7 @@
     'Ui.TranscriptMissing'    = '(Transkript nicht verfügbar)'
     'Ui.NoLogFile'            = '(keine Protokolldatei)'
     'Ui.QuietDetailHeader'    = '--- Laufzeitdetails (Konsolenausgabe durch -Quiet unterdrückt) ---'
+    'Ui.RunBusy'              = 'Ein WinUpdateAll-Lauf ist bereits im Gange.'
     'Ui.NotEvaluated'         = 'nicht ausgewertet'
     'Ui.WtSkipped'            = 'Windows Terminal erkannt (WT_SESSION): Größenänderung bewusst übersprungen'
     'Ui.ClassicReport'        = 'klassische Konsole: Limit {0}x{1} (physisch {2}x{3}), Fenster {4}x{5} -> {6}x{7}, Puffer {8}x{9} -> {10}x{11}; {12}'

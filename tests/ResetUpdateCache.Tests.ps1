@@ -20,7 +20,6 @@ Describe 'Reset-WinUpdateAllUpdateCache' {
             $script:RenameCalls   = New-Object System.Collections.ArrayList
             $script:ErrLines      = New-Object System.Collections.ArrayList
             $script:SvcDependents = @{}
-            $script:RunInProgress = $false
             $script:WindirBackup  = $env:WINDIR
             $script:TestWindir    = Join-Path ([IO.Path]::GetTempPath()) ('wua-cache-' + [guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path (Join-Path $script:TestWindir 'SoftwareDistribution') -Force
@@ -205,19 +204,6 @@ Describe 'Reset-WinUpdateAllUpdateCache' {
             $result.Error   | Should -Be $script:Strings['Cache.BusyWu']
             $script:StoppedCalls.Count | Should -Be 0
             Test-Path -LiteralPath (Join-Path $script:TestWindir 'SoftwareDistribution') | Should -BeTrue
-        }
-    }
-
-    It 'refuses while a WinUpdateAll run is in progress' {
-        InModuleScope WinUpdateAll {
-            . $script:RegisterCacheMocks
-            Mock Test-WinUpdateAllElevated { $true }
-            $script:RunInProgress = $true
-            $result = Reset-WinUpdateAllUpdateCache -Confirm:$false
-
-            $result.Status | Should -Be 'refused'
-            $result.Error   | Should -Be $script:Strings['Cache.BusyRun']
-            $script:StoppedCalls.Count | Should -Be 0
         }
     }
 

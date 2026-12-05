@@ -30,6 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Start-Service` hint. A failed rename rolls back the folders already
   renamed, and `-WhatIf` prints only the plan in the conditional form.
 
+### Changed
+
+- Two WinUpdateAll runs at the same time are now refused: `Invoke-WinUpdateAll`
+  and `Reset-WinUpdateAllUpdateCache` share the named mutex
+  `Global\WinUpdateAll.Run`, so an interactive run and a scheduled-task run
+  cannot overlap anymore (previously only runs in the same PowerShell
+  session were seen). A refused `Invoke-WinUpdateAll` ends with outcome
+  `aborted` and exit code 3; a refused reset returns `Status` `refused`.
+
 ## [0.1.1] - 2026-12-05
 
 First release published on the PowerShell Gallery.

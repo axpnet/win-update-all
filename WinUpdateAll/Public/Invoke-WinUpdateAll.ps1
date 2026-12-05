@@ -25,7 +25,10 @@ function Invoke-WinUpdateAll {
         is also written to a log file.
 
         Without administrator privileges the command relaunches itself with
-        UAC, except with -CheckOnly, -WhatIf and -SelfTest.
+        UAC, except with -CheckOnly, -WhatIf and -SelfTest. Only one run
+        at a time: a second concurrent run, for example the scheduled task
+        while an interactive session is open, is refused (outcome
+        'aborted', exit code 3 through WinUpdateAll.ps1).
 
         The command returns one WinUpdateAll.RunResult object on the
         pipeline: start/end time, machine, PowerShell version, per-phase
@@ -283,22 +286,33 @@ function Invoke-WinUpdateAll {
         Write-Info "       $($script:Strings['Reboot.Advisory.Hint'])"
     }
 
-    # $script:RunInProgress lets Reset-WinUpdateAllUpdateCache refuse to
-    # touch the cache while an install phase is running.
-    $script:RunInProgress = $true
-    try {
-        Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
-                                  -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
-        Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
-        Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
-                                  -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
-                                  -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
-                                  -ExcludeKB $effExcludeKB `
-                                  -PendingReboot:($pending.Count -gt 0)
-        Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+    # The named mutex is the "one run at a time" guard: it also sees a run
+    # started by the scheduled task, which lives in another process where
+    # a script variable would be invisible. It is taken after the UAC
+    # relaunch decision, so the non-elevated parent never holds it while
+    # the elevated child runs, and released in finally whatever happens.
+    # A refused run ends 'aborted', which the script entry point maps to
+    # exit code 3.
+    $runMutex = Enter-WinUpdateAllMutex
+    if (-not $runMutex) {
+        Write-Err $script:Strings['Ui.RunBusy']
+        $script:RunAborted = $true
     }
-    finally {
-        $script:RunInProgress = $false
+    else {
+        try {
+            Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
+                                      -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
+            Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
+            Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
+                                      -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
+                                      -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
+                                      -ExcludeKB $effExcludeKB `
+                                      -PendingReboot:($pending.Count -gt 0)
+            Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+        }
+        finally {
+            Unlock-WinUpdateAllMutex -Mutex $runMutex
+        }
     }
 
     # ============================================================== RIEPILOGO ===
