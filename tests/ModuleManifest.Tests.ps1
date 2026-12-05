@@ -26,7 +26,7 @@ Describe 'WinUpdateAll.psd1' {
 
     It 'carries the PowerShell Gallery metadata' {
         $m = Test-ModuleManifest -Path $script:manifest
-        $m.Version.ToString() | Should -Be '0.2.0'
+        $m.Version.ToString() | Should -Be '0.2.1'
         $m.ProjectUri  | Should -Be 'https://github.com/axpnet/win-update-all'
         $m.LicenseUri  | Should -Be 'https://github.com/axpnet/win-update-all/blob/main/LICENSE'
         $m.ReleaseNotes | Should -Be 'https://github.com/axpnet/win-update-all/blob/main/CHANGELOG.md'

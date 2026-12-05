@@ -104,7 +104,7 @@ To update:
 Update-Module WinUpdateAll
 ```
 
-With this release the desktop shortcut and the scheduled task follow module
+From 0.2.1 the desktop shortcut and the scheduled task follow module
 updates: they import the version-less module folder, so they keep working
 after `Update-Module` removes the old version folder. Shortcuts and tasks
 created by 0.2.0 or earlier point at a version folder and should be created
