@@ -14,11 +14,14 @@ Describe 'Read-WinUpdateAllConfig' {
     It 'parses a valid JSON config' {
         InModuleScope WinUpdateAll {
             $path = Join-Path ([IO.Path]::GetTempPath()) ('wua-cfg-' + [guid]::NewGuid().ToString('N') + '.json')
-            '{"exclude":["A.B"],"skipDefender":true,"language":"it-IT"}' | Set-Content -LiteralPath $path -Encoding UTF8
+            '{"exclude":["A.B"],"skipDefender":true,"language":"it-IT","checkForUpdate":false,"powershell":"7"}' |
+                Set-Content -LiteralPath $path -Encoding UTF8
             $cfg = Read-WinUpdateAllConfig -Path $path
             @($cfg['exclude']) | Should -Be @('A.B')
             $cfg['skipDefender'] | Should -BeTrue
             $cfg['language'] | Should -Be 'it-IT'
+            $cfg['checkForUpdate'] | Should -BeFalse
+            $cfg['powershell'] | Should -Be '7'
             Remove-Item -LiteralPath $path -Force
         }
     }
@@ -74,6 +77,9 @@ Describe 'Get-WinUpdateAllConfig / Set-WinUpdateAllConfig' {
         $cfg.SkipDefender            | Should -BeFalse
         $cfg.LogRetention            | Should -Be 15
         $cfg.Language                | Should -BeNullOrEmpty
+        $cfg.WingetBackend           | Should -Be 'auto'
+        $cfg.CheckForUpdate          | Should -BeTrue
+        $cfg.PowerShell              | Should -Be '5.1'
         $cfg.Path                    | Should -Not -BeNullOrEmpty
     }
 

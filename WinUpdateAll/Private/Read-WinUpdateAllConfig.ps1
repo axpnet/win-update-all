@@ -30,6 +30,8 @@ function Read-WinUpdateAllConfig {
         logRetention          = 15
         language              = $null
         wingetBackend         = 'auto'
+        checkForUpdate        = $true
+        powershell            = '5.1'
     }
     $props = @($raw.PSObject.Properties | ForEach-Object { $_.Name })
     $unknown = @($props | Where-Object { $allowed -notcontains $_ })

@@ -44,6 +44,12 @@ function Register-WinUpdateAllTask {
     .PARAMETER Language
         UI culture for the task's runs.
 
+    .PARAMETER PowerShell
+        Which shell the task starts: '5.1' (default) or '7'
+        (pwsh.exe, resolved on PATH or the standard install path). Also
+        settable via the "powershell" config key; this parameter wins.
+        '7' refuses with an error when pwsh.exe is not installed.
+
     .EXAMPLE
         Register-WinUpdateAllTask -At '2026-12-07 03:00' -WhatIf
         Shows what would be registered.
@@ -60,7 +66,9 @@ function Register-WinUpdateAllTask {
         [string]$ReportPath,
         [switch]$IncludeFeatureUpdates,
         [switch]$Force,
-        [string]$Language
+        [string]$Language,
+        [ValidateSet('5.1', '7')]
+        [string]$PowerShell
     )
     Set-WinUpdateAllCulture -Culture $Language
 
@@ -75,18 +83,24 @@ function Register-WinUpdateAllTask {
     }
 
     $importPath = Get-WinUpdateAllImportPath
+    if (-not $PowerShell) {
+        try { $cfg = Read-WinUpdateAllConfig } catch { $cfg = $null }
+        if ($cfg -and $cfg['powershell'] -in @('5.1', '7')) { $PowerShell = $cfg['powershell'] }
+    }
+    if (-not $PowerShell) { $PowerShell = '5.1' }
+    $psExe = Resolve-WinUpdateAllPowerShellExe -PowerShell $PowerShell
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
                  "Import-Module -Name '$($importPath -replace "'", "''")'; " +
                  "Invoke-WinUpdateAll -Auto -Quiet -ReportPath '$($ReportPath -replace "'", "''")'" +
                  $(if ($IncludeFeatureUpdates) { ' -IncludeFeatureUpdates' } else { '' }))
-    $actionLine = "powershell.exe " + ($argList -join ' ')
+    $actionLine = "$psExe " + ($argList -join ' ')
 
     if (-not $PSCmdlet.ShouldProcess($TaskName, $script:Strings['Task.Action.Register'])) {
         Write-Info ($script:Strings['Task.WhatIfRegisterFmt'] -f $TaskName, $actionLine)
         return
     }
 
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ($argList -join ' ')
+    $action = New-ScheduledTaskAction -Execute $psExe -Argument ($argList -join ' ')
 
     if ($Daily) {
         $trigger = New-ScheduledTaskTrigger -Daily -At $At.TimeOfDay

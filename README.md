@@ -186,6 +186,7 @@ Defender.
 | `-Quiet` | Keeps only prompts and the summary on the console; details go to the log. |
 | `-Language <culture>` | Display language for this run. |
 | `-ClearScreen` | Clears the console before the run. The desktop shortcut uses it; from a terminal the screen is left as it is. |
+| `-SkipUpdateCheck` | Skips the once-a-day PowerShell Gallery check that prints a notice when a newer WinUpdateAll exists. Also settable via `checkForUpdate` in `config.json`. |
 | `-SelfTest` | Runs the self-diagnostics instead of updating (same checks as `Test-WinUpdateAll`). |
 
 ```powershell
@@ -210,6 +211,8 @@ report.
 | `WindowsUpdates` | `Title`, `KB`, `Kind` (`normal`, `driver`, `feature`), `Result` (`installed`, `failed`, `would-install`, `skipped`, `excluded`), `ResultCode`, `HResult` |
 | `Defender` | Signature version before and after, and a `Status` such as `updated` or `already-up-to-date` |
 | `Reboot` | `Required`, plus the `Blocking` and `Advisory` reasons |
+| `ModuleVersion` | The running WinUpdateAll version |
+| `LatestModuleVersion` | The newest stable Gallery version, or empty when unknown or the check is off |
 | `LogPath`, `ReportPath` | Where the log and the report were written |
 
 ### Get-WinUpdateAllStatus
@@ -226,6 +229,11 @@ separate signals about servicing:
   busy. `True`, `False`, or empty when Windows does not answer.
 - `ServicingProcessActive`: whether the Windows servicing processes are
   running. They also stay alive while idle, so this is advisory only.
+
+It also reports `ModuleVersion` (the running version) and
+`LatestModuleVersion` (the newest stable Gallery version, from the same
+once-a-day cached check as `Invoke-WinUpdateAll`; `-SkipUpdateCheck` or
+`checkForUpdate: false` turns it off).
 
 ### Test-WinUpdateAll
 
@@ -261,6 +269,8 @@ Set-WinUpdateAllConfig -Clear                           # back to defaults
 | `logRetention` | integer | `15` | Number of log files to keep (at least 1) |
 | `language` | string | none | Display language |
 | `wingetBackend` | string | `auto` | `auto`, `client` or `text` |
+| `checkForUpdate` | boolean | `true` | Ask the PowerShell Gallery once a day for a newer WinUpdateAll and print a notice |
+| `powershell` | string | `5.1` | Shell for the desktop shortcut and the scheduled task: `5.1` or `7` (`pwsh.exe`) |
 
 Example file:
 
@@ -271,7 +281,9 @@ Example file:
   "skipDrivers": true,
   "logRetention": 30,
   "language": "en-US",
-  "wingetBackend": "auto"
+  "wingetBackend": "auto",
+  "checkForUpdate": true,
+  "powershell": "5.1"
 }
 ```
 
@@ -283,7 +295,9 @@ unknown key, `Invoke-WinUpdateAll` warns and runs with the defaults, while
 
 `Register-WinUpdateAllTask` creates a task that runs
 `Invoke-WinUpdateAll -Auto -Quiet -ReportPath <file>` with Windows PowerShell
-5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`). Registering and
+5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`) by default;
+`-PowerShell 7` (or `"powershell": "7"` in `config.json`) targets `pwsh.exe`
+instead and refuses when it is not installed. Registering and
 removing the task need an elevated window; `-WhatIf` previews work without.
 
 ```powershell
@@ -302,6 +316,7 @@ Unregister-WinUpdateAllTask
 | `-IncludeFeatureUpdates` | off | Adds the switch to the task |
 | `-Force` | off | Replaces an existing task with the same name |
 | `-Language` | none | Language of the registration messages only |
+| `-PowerShell` | `5.1` | Shell for the task: `5.1` or `7` (`pwsh.exe`); the config key `powershell` is the fallback |
 
 How the task runs:
 
@@ -319,7 +334,9 @@ How the task runs:
 ### Desktop shortcut
 
 `New-WinUpdateAllShortcut` creates a shortcut that opens an interactive run
-in Windows PowerShell 5.1 and asks for elevation when launched. It starts
+in Windows PowerShell 5.1 and asks for elevation when launched.
+`-PowerShell 7` (or `"powershell": "7"` in `config.json`) targets `pwsh.exe`
+instead and refuses when it is not installed. It starts
 the run on a clean window (`-ClearScreen`). Like the task, it imports the
 version-less module folder so it survives `Update-Module`; the icon is
 copied to `%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll.ico` and the working
@@ -329,6 +346,7 @@ directory is your user profile, not the module folder. Shortcuts created by
 ```powershell
 New-WinUpdateAllShortcut                        # WinUpdateAll.lnk on the desktop
 New-WinUpdateAllShortcut -Name 'Update this PC.lnk' -Path 'D:\Tools'
+New-WinUpdateAllShortcut -PowerShell 7    # run under pwsh.exe instead
 ```
 
 ### History
@@ -413,6 +431,20 @@ not stop work already handed to the Windows Update service, which may finish
 in the background. The winget package-list scan and the check after the
 upgrade have no limit of their own yet.
 
+### Progress bars
+
+Interactive runs show standard `Write-Progress` bars: an overall "WinUpdateAll"
+bar tracks the four phases, and each long phase gets its own bar. Windows Update
+shows download and install percent (overall and per update), winget shows
+"n of m: package" while upgrading one package at a time. Progress is relayed
+out of the background jobs to the console on both Windows PowerShell 5.1 and
+PowerShell 7.
+
+Bars are off under `-Quiet` (the scheduled task uses it), when the console
+output is redirected, or when `$ProgressPreference = 'SilentlyContinue'` is
+set. They never go to the log file; the heartbeat lines stay as they are.
+Store and Defender report heartbeats only, no percent exists for them.
+
 ### Pending reboot
 
 Before Windows Update runs, two registry keys are checked:
@@ -471,6 +503,27 @@ Messages are available in English (`en-US`), Italian (`it-IT`), German
 A culture without its own table uses the table of the same language when
 there is one (`de-AT` uses `de-DE`), otherwise English.
 
+## Staying up to date
+
+WinUpdateAll updates everything on the PC, including itself: at most once a
+day it asks the PowerShell Gallery for the latest stable version and prints
+one notice line when a newer release exists. It never updates the module on
+its own. The answer is cached in
+`%LOCALAPPDATA%\WinUpdateAll\update-check.json`, so the Gallery is contacted
+at most once every 24 hours.
+
+```powershell
+Update-Module WinUpdateAll                              # Gallery install
+Set-WinUpdateAllConfig -CheckForUpdate:$false           # turn the notice off
+Invoke-WinUpdateAll -SkipUpdateCheck                    # or per run
+```
+
+When the module was not installed from the Gallery (a clone or an unzipped
+release) the notice points to the
+[GitHub releases page](https://github.com/axpnet/win-update-all/releases)
+instead of `Update-Module`. For e-mail notices about new releases, watch the
+repository on GitHub: **Watch > Custom > Releases**.
+
 ## Logs, reports and privacy
 
 Each run writes a transcript to
@@ -480,8 +533,12 @@ self-contained HTML report is written as UTF-8.
 
 Logs and reports contain the computer name, the names and versions of
 installed software, update titles, result codes and file paths. Read them
-before sharing them. WinUpdateAll sends nothing anywhere: see
-[SECURITY.md](SECURITY.md) for what runs and what is stored.
+before sharing them. WinUpdateAll sends nothing anywhere except one thing:
+to learn whether a newer WinUpdateAll exists, it contacts the PowerShell
+Gallery at most once a day, reads the latest version number and sends
+nothing else. Turn it off with `Set-WinUpdateAllConfig -CheckForUpdate:$false`
+or `-SkipUpdateCheck`. See [SECURITY.md](SECURITY.md) for what runs and what
+is stored.
 
 ## Safety notes
 

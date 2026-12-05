@@ -21,6 +21,7 @@ Describe 'Invoke-WinUpdateAll screen clearing' {
             Mock Invoke-StorePhase { }
             Mock Invoke-WuPhase { }
             Mock Invoke-DefenderPhase { }
+            Mock Get-WinUpdateAllLatestVersion { $null }
         }
     }
 

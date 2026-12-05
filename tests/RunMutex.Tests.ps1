@@ -70,6 +70,7 @@ Describe 'Global\WinUpdateAll.Run mutex' {
             Mock Invoke-StorePhase { $script:PhaseRan = $true }
             Mock Invoke-WuPhase { $script:PhaseRan = $true }
             Mock Invoke-DefenderPhase { $script:PhaseRan = $true }
+            Mock Get-WinUpdateAllLatestVersion { $null }
 
             $result = Invoke-WinUpdateAll -WhatIf -Auto
 
@@ -91,6 +92,7 @@ Describe 'Global\WinUpdateAll.Run mutex' {
             Mock Invoke-StorePhase { }
             Mock Invoke-WuPhase { }
             Mock Invoke-DefenderPhase { }
+            Mock Get-WinUpdateAllLatestVersion { $null }
 
             { Invoke-WinUpdateAll -WhatIf -Auto } | Should -Throw 'phase exploded'
 

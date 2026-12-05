@@ -24,6 +24,7 @@
     'Ui.Step.WindowFailed'    = 'finestra non ridimensionabile'
     'Ui.Step.LimitsUnusable'  = 'limiti non utilizzabili, finestra invariata'
     'Ui.Step.Scrollback'      = 'scrollback 9999'
+    'Ui.Step.ResizeSkipped'   = 'ridimensionamento saltato (la finestra non appartiene all''esecuzione)'
 
     # Elevation
     'Elev.Required'           = 'Servono i privilegi di amministratore: rilancio con UAC...'
@@ -32,6 +33,12 @@
 
     # Job runner
     'Job.Heartbeat'           = '{0}: in corso da {1:hh\:mm\:ss}  (non chiudere la finestra)'
+
+    # Progress bars
+    'Progress.Activity'       = 'WinUpdateAll'
+    'Progress.PhaseFmt'       = 'Fase {0} di {1}: {2}'
+    'Progress.ItemFmt'        = '{0} di {1}: {2}'
+    'Progress.PctFmt'         = '{0}%'
 
     # Confirm-Action
     'Confirm.CheckOnly'       = 'Modalità -CheckOnly attiva: non installo nulla.'
@@ -100,6 +107,7 @@
     'Winget.BackendFallbackFmt' = 'il backend client di winget non ha funzionato ({0}); uso il parsing testuale.'
     'Winget.ClientMissing'    = 'Modulo Microsoft.WinGet.Client non installato'
     'Winget.ClientRowFmt'     = '{0}  {1}  {2} -> {3}'
+    'Winget.Progress.Activity' = 'Aggiornamento dei pacchetti'
 
     # Microsoft Store phase
     'Store.Skipped'           = 'Saltato su richiesta (-SkipStore).'
@@ -160,6 +168,9 @@
     'Wu.Job.Empty'            = 'nessuno degli aggiornamenti scelti è ancora offerto'
     'Wu.Job.NoDownload'       = 'nessun aggiornamento scaricato correttamente'
     'Wu.Job.Busy'             = 'il motore di Windows Update è già occupato'
+    'Wu.Progress.Download'    = 'Download degli aggiornamenti'
+    'Wu.Progress.Install'     = 'Installazione degli aggiornamenti'
+    'Wu.Job.AsyncFallbackFmt' = '::avanzamento asincrono non disponibile ({0}); proseguo senza percentuale'
 
     # HResult meanings (key suffix is the hex code)
     'HResult.0x00000000'      = 'riuscito'
@@ -195,6 +206,9 @@
     'Summary.AdvisoryFmt'     = 'Riavvio consigliato ({0}), ma non serve agli aggiornamenti.'
     'Summary.NoReboot'        = 'Nessun riavvio necessario.'
     'Summary.FinishedFmt'     = 'Terminato alle {0}'
+
+    # Module update notice
+    'Update.AvailableFmt'     = 'WinUpdateAll {0} è disponibile: {1}'
 
     # Self-test
     'SelfTest.Title'          = 'AUTODIAGNOSI DEL MODULO'
@@ -244,10 +258,14 @@
     'Config.PathFmt'          = 'File di configurazione: {0}'
     'Config.InvalidWingetBackendFmt' = 'Valore wingetBackend non valido "{0}" nella configurazione; uso "auto".'
     'Config.InvalidLogRetentionFmt'  = 'Valore logRetention non valido "{0}" nella configurazione; uso 15.'
+    'Config.InvalidPowerShellFmt'    = 'Valore powershell non valido "{0}" nella configurazione; userò "5.1".'
 
     # Reports
     'Report.WrittenFmt'       = 'Report scritto: {0}'
     'Report.BadExtensionFmt'  = 'Estensione del report sconosciuta "{0}": usa .json o .html.'
+
+    # Shell choice for the shortcut and the scheduled task
+    'Pwsh.NotFound'           = 'PowerShell 7 (pwsh.exe) non trovato: installarlo o scegliere PowerShell 5.1.'
 
     # Scheduled task
     'Task.RegisteredFmt'      = 'Attività pianificata "{0}" registrata per l''esecuzione alle {1}.'
@@ -300,6 +318,8 @@
     'Html.Required'           = 'Richiesto'
     'Html.Blocking'           = 'Bloccante'
     'Html.Advisory'           = 'Consigliato'
+    'Html.ModuleVersion'      = 'Versione del modulo'
+    'Html.LatestModuleVersion' = 'Ultima versione del modulo'
 
     # Ripristino della cache di Windows Update
     'Cache.Title'             = 'Reimpostazione della cache di Windows Update'

@@ -358,6 +358,7 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
             Mock Invoke-WingetPhase { }
             Mock Invoke-StorePhase { }
             Mock Invoke-DefenderPhase { }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             Mock Invoke-WuPhase {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
@@ -391,6 +392,7 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
             Mock Invoke-WingetPhase { }
             Mock Invoke-StorePhase { }
             Mock Invoke-DefenderPhase { }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             Mock Invoke-WuPhase {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
@@ -424,6 +426,7 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
             Mock Invoke-WingetPhase { }
             Mock Invoke-StorePhase { }
             Mock Invoke-DefenderPhase { }
+            Mock Get-WinUpdateAllLatestVersion { $null }
             Mock Invoke-WuPhase {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,

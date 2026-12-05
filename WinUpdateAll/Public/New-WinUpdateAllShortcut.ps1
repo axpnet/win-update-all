@@ -15,6 +15,12 @@ function New-WinUpdateAllShortcut {
     .PARAMETER Name
         Shortcut file name (default 'WinUpdateAll.lnk').
 
+    .PARAMETER PowerShell
+        Which shell the shortcut starts: '5.1' (default) or '7'
+        (pwsh.exe, resolved on PATH or the standard install path). Also
+        settable via the "powershell" config key; this parameter wins.
+        '7' refuses with an error when pwsh.exe is not installed.
+
     .EXAMPLE
         New-WinUpdateAllShortcut -WhatIf
         Shows what would be created.
@@ -26,7 +32,9 @@ function New-WinUpdateAllShortcut {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [string]$Path,
-        [string]$Name = 'WinUpdateAll.lnk'
+        [string]$Name = 'WinUpdateAll.lnk',
+        [ValidateSet('5.1', '7')]
+        [string]$PowerShell
     )
     if (-not $Path) {
         $Path = [Environment]::GetFolderPath('Desktop')
@@ -34,7 +42,12 @@ function New-WinUpdateAllShortcut {
     $lnkPath = Join-Path $Path $Name
 
     $importPath = Get-WinUpdateAllImportPath
-    $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    if (-not $PowerShell) {
+        try { $cfg = Read-WinUpdateAllConfig } catch { $cfg = $null }
+        if ($cfg -and $cfg['powershell'] -in @('5.1', '7')) { $PowerShell = $cfg['powershell'] }
+    }
+    if (-not $PowerShell) { $PowerShell = '5.1' }
+    $psExe = Resolve-WinUpdateAllPowerShellExe -PowerShell $PowerShell
     $arguments = '-NoProfile -ExecutionPolicy Bypass -Command "Import-Module -Name ''{0}''; Invoke-WinUpdateAll -ClearScreen"' -f ($importPath -replace "'", "''")
 
     if (-not $PSCmdlet.ShouldProcess($lnkPath, $script:Strings['Shortcut.Action.Create'])) {

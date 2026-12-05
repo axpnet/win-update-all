@@ -42,6 +42,8 @@ function Get-WinUpdateAllConfig {
             logRetention          = 15
             language              = $null
             wingetBackend         = 'auto'
+            checkForUpdate        = $true
+            powershell            = '5.1'
         }
     }
     return [pscustomobject]@{
@@ -56,5 +58,7 @@ function Get-WinUpdateAllConfig {
         LogRetention           = [int]$cfg['logRetention']
         Language               = $cfg['language']
         WingetBackend          = $cfg['wingetBackend']
+        CheckForUpdate         = [bool]$cfg['checkForUpdate']
+        PowerShell             = $cfg['powershell']
     }
 }

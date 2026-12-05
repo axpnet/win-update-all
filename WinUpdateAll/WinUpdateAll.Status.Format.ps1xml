@@ -54,6 +54,14 @@
                 <Label>ServicingProcessActive</Label>
                 <ScriptBlock>$(if ($null -eq $_.ServicingProcessActive) { '' } else { $_.ServicingProcessActive })</ScriptBlock>
               </ListItem>
+              <ListItem>
+                <Label>ModuleVersion</Label>
+                <ScriptBlock>$_.ModuleVersion</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>LatestModuleVersion</Label>
+                <ScriptBlock>$_.LatestModuleVersion</ScriptBlock>
+              </ListItem>
             </ListItems>
           </ListEntry>
         </ListEntries>

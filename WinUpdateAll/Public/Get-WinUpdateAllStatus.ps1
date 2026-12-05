@@ -17,6 +17,10 @@ function Get-WinUpdateAllStatus {
         UI culture override (for example 'it-IT', 'de-DE'). Falls back to
         en-US when unknown.
 
+    .PARAMETER SkipUpdateCheck
+        Skips the once-a-day PowerShell Gallery check behind
+        LatestModuleVersion. The "checkForUpdate" config key opts out too.
+
     .EXAMPLE
         Get-WinUpdateAllStatus
         Shows the current state of the machine.
@@ -27,7 +31,8 @@ function Get-WinUpdateAllStatus {
     #>
     [CmdletBinding()]
     param(
-        [string]$Language
+        [string]$Language,
+        [switch]$SkipUpdateCheck
     )
     Set-WinUpdateAllCulture -Culture $Language
 
@@ -67,7 +72,9 @@ function Get-WinUpdateAllStatus {
             $items = for ($i = 0; $i -lt $hist.Count; $i++) {
                 $e = $hist.Item($i)
                 [pscustomobject]@{
-                    Date       = [datetime]$e.Date
+                    # IUpdateHistoryEntry.Date is UTC with Kind Unspecified:
+                    # mark it UTC, then show it in local time.
+                    Date       = [datetime]::SpecifyKind([datetime]$e.Date, 'Utc').ToLocalTime()
                     Operation  = [int]$e.Operation
                     ResultCode = [int]$e.ResultCode
                 }
@@ -129,6 +136,23 @@ function Get-WinUpdateAllStatus {
     }
     catch { }
 
+    # Same once-a-day Gallery check as Invoke-WinUpdateAll: cached answer,
+    # config opt-out, -SkipUpdateCheck wins, failures stay silent.
+    $moduleVersion = Get-WinUpdateAllModuleVersion
+    $latestModule  = $null
+    $checkUpdate   = $true
+    try {
+        $cfg = Read-WinUpdateAllConfig
+        if ($cfg) { $checkUpdate = [bool]$cfg['checkForUpdate'] }
+    }
+    catch { }
+    if ($PSBoundParameters.ContainsKey('SkipUpdateCheck')) {
+        $checkUpdate = -not [bool]$SkipUpdateCheck
+    }
+    if ($checkUpdate) {
+        try { $latestModule = Get-WinUpdateAllLatestVersion } catch { $latestModule = $null }
+    }
+
     $result = [pscustomobject]@{
         Type                     = 'WinUpdateAll.Status'
         CheckedAt                = Get-Date
@@ -142,6 +166,8 @@ function Get-WinUpdateAllStatus {
         SystemDrive              = $disk
         WuInstallRunning         = $wuRunning
         ServicingProcessActive   = $servicingActive
+        ModuleVersion            = $moduleVersion
+        LatestModuleVersion      = $latestModule
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.Status')
     return $result

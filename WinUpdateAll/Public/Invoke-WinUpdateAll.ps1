@@ -110,6 +110,11 @@ function Invoke-WinUpdateAll {
         actual install always goes through winget.exe. Also settable via
         the "wingetBackend" config key.
 
+    .PARAMETER SkipUpdateCheck
+        Skips the once-a-day PowerShell Gallery check that prints a
+        notice when a newer WinUpdateAll exists. Also settable via the
+        "checkForUpdate" config key; this switch wins over the file.
+
     .EXAMPLE
         Invoke-WinUpdateAll
         Checks for updates and asks for confirmation before installing.
@@ -162,6 +167,7 @@ function Invoke-WinUpdateAll {
         [string]$Language,
         [ValidateSet('auto', 'client', 'text')]
         [string]$WingetBackend,
+        [switch]$SkipUpdateCheck,
         [switch]$ClearScreen
     )
 
@@ -176,7 +182,7 @@ function Invoke-WinUpdateAll {
     if (-not $effLanguage -and $cfg) { $effLanguage = $cfg['language'] }
     Set-WinUpdateAllCulture -Culture $effLanguage
 
-    Initialize-WinUpdateAllUi
+    Initialize-WinUpdateAllUi -ResizeConsole:$ClearScreen
     if ($cfgErr) { Write-Warn $cfgErr }
 
     # ReportPath is validated before anything runs: an unknown extension
@@ -215,6 +221,8 @@ function Invoke-WinUpdateAll {
         Write-Warn ($script:Strings['Config.InvalidWingetBackendFmt'] -f $effWingetBackend)
         $effWingetBackend = 'auto'
     }
+    $effCheckUpdate = if ($PSBoundParameters.ContainsKey('SkipUpdateCheck')) { -not [bool]$SkipUpdateCheck }
+                       elseif ($cfg) { [bool]$cfg['checkForUpdate'] } else { $true }
     $cfgRetention  = if ($cfg) { $cfg['logRetention'] } else { $null }
     $retention     = Resolve-WinUpdateAllLogRetention -Value $cfgRetention
     # $WhatIfPreference is a plain bool when set session-wide ($true), not a
@@ -236,7 +244,9 @@ function Invoke-WinUpdateAll {
     # ------------------------------------------------------------------- log ---
     $script:LogDir = Join-Path $env:LOCALAPPDATA 'WinUpdateAll'
     if (-not (Test-Path -LiteralPath $script:LogDir)) {
-        $null = New-Item -ItemType Directory -Path $script:LogDir -Force
+        # The log folder is WinUpdateAll's own state, not a change -WhatIf
+        # previews: create it anyway, or a first -WhatIf run has no log.
+        $null = New-Item -ItemType Directory -Path $script:LogDir -Force -WhatIf:$false
     }
     $script:LogFile = Join-Path $script:LogDir ('WinUpdateAll_{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     try { $null = Start-Transcript -Path $script:LogFile -Force }
@@ -307,19 +317,65 @@ function Invoke-WinUpdateAll {
         $script:RunAborted = $true
     }
     else {
+        # Overall progress bar: one root activity "WinUpdateAll", status
+        # "Phase n of 4: <name>", percent = phases completed. Each phase's
+        # own bars hang under it through $script:ProgressRootId. Completed
+        # in finally so error and abort paths close it too. Write-ProgressBar
+        # itself decides whether anything is drawn at all.
+        $script:ProgressRootId = 1
         try {
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 1, 4, $script:Strings['Report.AppWinget']) `
+                -PercentComplete 0
             Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
                                       -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 2, 4, $script:Strings['Report.Store']) `
+                -PercentComplete 25
             Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 3, 4, $script:Strings['Report.Wu']) `
+                -PercentComplete 50
             Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
                                       -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
                                       -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
                                       -ExcludeKB $effExcludeKB `
                                       -PendingReboot:($pending.Count -gt 0)
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 4, 4, $script:Strings['Report.Defender']) `
+                -PercentComplete 75
             Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
         }
         finally {
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Completed
+            $script:ProgressRootId = 0
             Unlock-WinUpdateAllMutex -Mutex $runMutex
+        }
+    }
+
+    # ------------------------------------- module update notice ---
+    # Notify only: the module never updates itself. The Gallery is asked at
+    # most once a day (cached), a failed check changes nothing, and the
+    # notice is one summary line after the phases.
+    $moduleVersion = Get-WinUpdateAllModuleVersion
+    $latestModule  = $null
+    if ($effCheckUpdate) {
+        try { $latestModule = Get-WinUpdateAllLatestVersion } catch { $latestModule = $null }
+    }
+    if ($latestModule -and $moduleVersion) {
+        $newer = $false
+        try { $newer = ([version]$latestModule) -gt ([version]$moduleVersion) }
+        catch { }
+        if ($newer) {
+            $action = if (Test-WinUpdateAllGalleryInstall) {
+                'Update-Module WinUpdateAll'
+            }
+            else {
+                'https://github.com/axpnet/win-update-all/releases'
+            }
+            Write-Info ("  " + ($script:Strings['Update.AvailableFmt'] -f $latestModule, $action)) `
+                       -Color Yellow -ToConsole
         }
     }
 
@@ -416,6 +472,8 @@ function Invoke-WinUpdateAll {
         Reboot             = $rebootResult
         LogPath            = $script:LogFile
         ReportPath         = $effReportPath
+        ModuleVersion      = $moduleVersion
+        LatestModuleVersion = $latestModule
         Outcome            = $outcome
     }
     $result.PSObject.TypeNames.Insert(0, 'WinUpdateAll.RunResult')
@@ -435,10 +493,14 @@ function Invoke-WinUpdateAll {
     try { Stop-Transcript | Out-Null } catch { }
 
     # -Quiet: everything that was not the summary lands in the log file.
-    if ($script:Quiet -and $script:QuietBuffer.Count -gt 0 -and
+    # The buffer can also hold lines kept off the console on purpose (the
+    # winget "nothing found" raw output), so it is flushed whenever non-empty.
+    if ($script:QuietBuffer.Count -gt 0 -and
         $script:LogFile -and (Test-Path -LiteralPath $script:LogFile)) {
         try {
-            $detail = @($script:Strings['Ui.QuietDetailHeader']) + $script:QuietBuffer.ToArray()
+            $detail = @()
+            if ($script:Quiet) { $detail += $script:Strings['Ui.QuietDetailHeader'] }
+            $detail += $script:QuietBuffer.ToArray()
             Add-Content -LiteralPath $script:LogFile -Value $detail -Encoding UTF8
         }
         catch { }

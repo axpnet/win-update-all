@@ -71,6 +71,12 @@ function Export-WinUpdateAllReport {
     $null = $sb.AppendLine((Row @((S 'Html.Ended'),       (Format-ReportTime $Result.Ended))))
     $null = $sb.AppendLine((Row @((S 'Html.Machine'),     $Result.Machine)))
     $null = $sb.AppendLine((Row @((S 'Html.PowerShell'),  $Result.PowerShellVersion)))
+    if ($Result.PSObject.Properties['ModuleVersion']) {
+        $null = $sb.AppendLine((Row @((S 'Html.ModuleVersion'), $Result.ModuleVersion)))
+    }
+    if ($Result.PSObject.Properties['LatestModuleVersion'] -and $Result.LatestModuleVersion) {
+        $null = $sb.AppendLine((Row @((S 'Html.LatestModuleVersion'), $Result.LatestModuleVersion)))
+    }
     $null = $sb.AppendLine((Row @((S 'Html.Log'),         $Result.LogPath)))
     if ($Result.ReportPath) { $null = $sb.AppendLine((Row @((S 'Html.ReportFile'), $Result.ReportPath))) }
     $null = $sb.AppendLine('</table>')

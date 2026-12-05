@@ -25,6 +25,7 @@ param(
     [string]$ReportPath,
     [switch]$Quiet,
     [switch]$ClearScreen,
+    [switch]$SkipUpdateCheck,
     [string]$Language,
     [ValidateSet('auto', 'client', 'text')]
     [string]$WingetBackend
