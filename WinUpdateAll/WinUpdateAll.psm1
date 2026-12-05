@@ -18,6 +18,8 @@ $script:UiReport     = 'not evaluated'
 $script:LogFile      = $null
 $script:Quiet        = $false
 $script:QuietBuffer  = New-Object System.Collections.ArrayList
+$script:ProgressUi   = $null
+$script:ProgressRootId = 0
 $script:SelfTestResults = @()
 
 # Localized strings. en-US is the base culture; it-IT carries the original

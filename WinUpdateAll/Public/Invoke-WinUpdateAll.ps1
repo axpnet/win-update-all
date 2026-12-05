@@ -307,18 +307,39 @@ function Invoke-WinUpdateAll {
         $script:RunAborted = $true
     }
     else {
+        # Overall progress bar: one root activity "WinUpdateAll", status
+        # "Phase n of 4: <name>", percent = phases completed. Each phase's
+        # own bars hang under it through $script:ProgressRootId. Completed
+        # in finally so error and abort paths close it too. Write-ProgressBar
+        # itself decides whether anything is drawn at all.
+        $script:ProgressRootId = 1
         try {
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 1, 4, $script:Strings['Report.AppWinget']) `
+                -PercentComplete 0
             Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
                                       -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 2, 4, $script:Strings['Report.Store']) `
+                -PercentComplete 25
             Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 3, 4, $script:Strings['Report.Wu']) `
+                -PercentComplete 50
             Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
                                       -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
                                       -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
                                       -ExcludeKB $effExcludeKB `
                                       -PendingReboot:($pending.Count -gt 0)
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Status ($script:Strings['Progress.PhaseFmt'] -f 4, 4, $script:Strings['Report.Defender']) `
+                -PercentComplete 75
             Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
         }
         finally {
+            Write-ProgressBar -Activity $script:Strings['Progress.Activity'] -Id $script:ProgressRootId `
+                -Completed
+            $script:ProgressRootId = 0
             Unlock-WinUpdateAllMutex -Mutex $runMutex
         }
     }
