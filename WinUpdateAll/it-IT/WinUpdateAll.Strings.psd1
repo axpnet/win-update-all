@@ -163,7 +163,8 @@
     # Messages emitted by the install job (passed in via ArgumentList)
     'Wu.Job.ReRead'           = '::Rileggo l''elenco...'
     'Wu.Job.DownloadingFmt'   = '::Scarico {0} aggiornamenti...'
-    'Wu.Job.DownloadDoneFmt'  = '::Download concluso (codice {0}).'
+    'Wu.Job.DownloadDoneFmt'  = '::Download concluso: {1} (codice {0}).'
+    'Wu.ResultNames'          = 'non avviato|in corso|riuscito|riuscito con errori|non riuscito|interrotto'
     'Wu.Job.InstallingFmt'    = '::Installo {0} aggiornamenti (questa è la fase lunga)...'
     'Wu.Job.Empty'            = 'nessuno degli aggiornamenti scelti è ancora offerto'
     'Wu.Job.NoDownload'       = 'nessun aggiornamento scaricato correttamente'
@@ -184,7 +185,7 @@
     # Defender phase
     'Defender.Skipped'        = 'Saltato su richiesta (-SkipDefender).'
     'Defender.DateUnknown'    = 'data n.d.'
-    'Defender.StatusFmt'      = 'Definizioni attuali: {0} (del {1})'
+    'Defender.StatusFmt'      = 'Definizioni attuali: {0} (pubblicate il {1})'
     'Defender.CheckOnly'      = 'Modalità -CheckOnly attiva: non scarico le definizioni.'
     'Defender.Timeout'        = 'Le definizioni non sono arrivate entro 15 minuti: vado avanti.'
     'Defender.TimeoutReport'  = 'nessuna risposta (15 min)'

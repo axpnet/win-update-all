@@ -43,7 +43,7 @@ function Invoke-WingetPhase {
     Write-Step $script:Strings['Winget.Searching']
     $scan   = Get-WingetUpgradable -Source 'winget' -Exclude $Exclude -Backend $WingetBackend
     $before = @($scan.Rows)
-    Write-Info ($script:Strings['Winget.BackendFmt'] -f $scan.Backend)
+    Write-Info ('  ' + ($script:Strings['Winget.BackendFmt'] -f $scan.Backend))
 
     Write-Info ''
     if ($before.Count -eq 0) {
