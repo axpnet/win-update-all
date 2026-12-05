@@ -121,7 +121,12 @@ jobs:
             Write-Error "No '## [$version]' section found in CHANGELOG.md"
             exit 1
           }
-          $notes = "# WinUpdateAll $version`n`n" + $m.Groups[1].Value.Trim() + "`n"
+          # CHANGELOG.md is wrapped at ~76 columns. A release body keeps every
+          # newline as a line break, so join indented continuation lines to
+          # the line above (list items stay on their own line).
+          $body = [regex]::Replace($m.Groups[1].Value.Trim(),
+            '(?<=\S)\r?\n[ \t]+(?![-*+] |\d+\. )(?=\S)', ' ')
+          $notes = "# WinUpdateAll $version`n`n" + $body + "`n"
           [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP 'release-notes.md'), $notes)
 
       - name: Create GitHub Release
