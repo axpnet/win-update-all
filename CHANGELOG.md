@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Real `Write-Progress` bars for interactive runs on Windows PowerShell 5.1
+  and PowerShell 7: an overall "WinUpdateAll" bar tracks the four phases,
+  Windows Update download and install show percent (overall and per update)
+  through the WUA asynchronous API with a synchronous fallback, and winget
+  upgrades packages one by one with an "n of m" bar. Bars stay off under
+  `-Quiet`, on redirected output and when `$ProgressPreference` is
+  `SilentlyContinue`; they never reach the log file.
+
 ## [0.2.1] - 2026-12-05
 
 ### Fixed
