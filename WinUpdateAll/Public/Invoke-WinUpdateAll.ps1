@@ -72,6 +72,14 @@ function Invoke-WinUpdateAll {
         Winget package Ids to leave alone (exact match). Also settable via
         the "exclude" config key; the parameter wins when both are present.
 
+    .PARAMETER ExcludeKB
+        Windows Update KB numbers to leave alone: 'KB5034441',
+        'kb5034441' and '5034441' are all accepted. Also settable via the
+        "excludeKB" config key; the parameter wins when both are present.
+        The exclusion applies to WinUpdateAll runs only: Windows Update
+        keeps offering the update and its own state is not touched (the
+        update is not hidden with IUpdate.IsHidden).
+
     .PARAMETER ReportPath
         Writes the run result to this file: .json for machine-readable
         output, .html for a single self-contained printable page. Any
@@ -119,6 +127,10 @@ function Invoke-WinUpdateAll {
         Skips two packages and writes an HTML report.
 
     .EXAMPLE
+        Invoke-WinUpdateAll -Auto -ExcludeKB 'KB5034441','5030001'
+        Skips two Windows updates by KB number.
+
+    .EXAMPLE
         Invoke-WinUpdateAll -SelfTest
         Runs the built-in diagnostics (console, job heartbeat, time limit,
         job output encoding). Does not touch updates.
@@ -136,6 +148,7 @@ function Invoke-WinUpdateAll {
         [switch]$SkipDefender,
         [switch]$SelfTest,
         [string[]]$Exclude,
+        [string[]]$ExcludeKB,
         [string]$ReportPath,
         [switch]$Quiet,
         [string]$Language,
@@ -173,6 +186,11 @@ function Invoke-WinUpdateAll {
     # Effective values: an explicitly bound parameter always beats config.
     $effExclude    = if ($PSBoundParameters.ContainsKey('Exclude')) { @($Exclude) }
                      elseif ($cfg) { @($cfg['exclude']) } else { @() }
+    $effExcludeKB  = if ($PSBoundParameters.ContainsKey('ExcludeKB')) {
+                         @(Resolve-WinUpdateAllExcludeKB -Value $ExcludeKB) }
+                     elseif ($cfg) {
+                         @(Resolve-WinUpdateAllExcludeKB -Value @($cfg['excludeKB'])) }
+                     else { @() }
     $effSkipDrivers = if ($PSBoundParameters.ContainsKey('SkipDrivers')) { [bool]$SkipDrivers }
                       elseif ($cfg) { [bool]$cfg['skipDrivers'] } else { $false }
     $effFeature    = if ($PSBoundParameters.ContainsKey('IncludeFeatureUpdates')) { [bool]$IncludeFeatureUpdates }
@@ -271,6 +289,7 @@ function Invoke-WinUpdateAll {
     Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
                               -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
                               -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
+                              -ExcludeKB $effExcludeKB `
                               -PendingReboot:($pending.Count -gt 0)
     Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
 

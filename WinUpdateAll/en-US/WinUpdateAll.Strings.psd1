@@ -134,6 +134,8 @@
     'Wu.ExcludeUpgradeFmt'    = 'Windows version upgrade excluded: {0}.'
     'Wu.ExcludeUpgradeHint1'  = 'It takes tens of minutes and asks for a reboot. To do it:'
     'Wu.ExcludeUpgradeHint2'  = 'relaunch with -IncludeFeatureUpdates, or use Settings.'
+    'Wu.ExcludeKBFmt'         = 'Skipped by -ExcludeKB: {0}'
+    'Wu.ExcludeKBInvalidFmt'  = 'Invalid -ExcludeKB value "{0}": use KB followed by digits (for example KB5034441 or 5034441).'
     'Wu.NothingSelected'      = 'Nothing to install with the current options.'
     'Wu.FoundNoneSelectedFmt' = '{0} found, 0 selected'
     'Wu.AvailableSkippedFmt'  = '{0} available (skipped)'

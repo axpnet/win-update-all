@@ -67,12 +67,14 @@ Describe 'Invoke-WinUpdateAllSelfElevate command line' {
             $ok = Invoke-WinUpdateAllSelfElevate -BoundParameters @{
                 Auto       = [switch]$true
                 Exclude    = @('Vendor.A', 'Vendor.B')
+                ExcludeKB  = @('KB1111111', '2222222')
                 ReportPath = 'reports\run.json'
                 Quiet      = [switch]$true
             }
 
             $ok | Should -BeTrue
             $cmdArg = ([string](@($script:CapturedArgs)[-1])).Trim('"')
+            $cmdArg | Should -Match "-ExcludeKB 'KB1111111','2222222'"
             $tokens = $null
             $errors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseInput(

@@ -134,6 +134,8 @@
     'Wu.ExcludeUpgradeFmt'    = 'Windows-Versionsupgrade ausgeschlossen: {0}.'
     'Wu.ExcludeUpgradeHint1'  = 'Es dauert Dutzende Minuten und verlangt einen Neustart. Zum Durchführen:'
     'Wu.ExcludeUpgradeHint2'  = 'mit -IncludeFeatureUpdates neu starten oder die Einstellungen nutzen.'
+    'Wu.ExcludeKBFmt'         = 'Durch -ExcludeKB übersprungen: {0}'
+    'Wu.ExcludeKBInvalidFmt'  = 'Ungültiger -ExcludeKB-Wert "{0}": KB gefolgt von Ziffern verwenden (z. B. KB5034441 oder 5034441).'
     'Wu.NothingSelected'      = 'Mit den aktuellen Optionen nichts zu installieren.'
     'Wu.FoundNoneSelectedFmt' = '{0} gefunden, 0 ausgewählt'
     'Wu.AvailableSkippedFmt'  = '{0} verfügbar (übersprungen)'

@@ -16,6 +16,10 @@ function Set-WinUpdateAllConfig {
     .PARAMETER Exclude
         Winget package Ids to always skip.
 
+    .PARAMETER ExcludeKB
+        Windows Update KB numbers to always skip (for example 'KB5034441'
+        or '5034441').
+
     .PARAMETER SkipDrivers
         Leave drivers alone on every run.
 
@@ -57,6 +61,7 @@ function Set-WinUpdateAllConfig {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [string[]]$Exclude,
+        [string[]]$ExcludeKB,
         [bool]$SkipDrivers,
         [bool]$IncludeFeatureUpdates,
         [bool]$SkipStore,
@@ -84,6 +89,7 @@ function Set-WinUpdateAllConfig {
     $current = Read-WinUpdateAllConfig -Path $path
     $cfg = [ordered]@{
         exclude               = @()
+        excludeKB             = @()
         skipDrivers           = $false
         includeFeatureUpdates = $false
         skipStore             = $false
@@ -98,6 +104,7 @@ function Set-WinUpdateAllConfig {
 
     $bound = $PSBoundParameters
     if ($bound.ContainsKey('Exclude'))                { $cfg['exclude'] = @($Exclude) }
+    if ($bound.ContainsKey('ExcludeKB'))              { $cfg['excludeKB'] = @($ExcludeKB) }
     if ($bound.ContainsKey('SkipDrivers'))            { $cfg['skipDrivers'] = [bool]$SkipDrivers }
     if ($bound.ContainsKey('IncludeFeatureUpdates'))  { $cfg['includeFeatureUpdates'] = [bool]$IncludeFeatureUpdates }
     if ($bound.ContainsKey('SkipStore'))              { $cfg['skipStore'] = [bool]$SkipStore }

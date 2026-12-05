@@ -134,6 +134,8 @@
     'Wu.ExcludeUpgradeFmt'    = 'Mise à niveau de version Windows exclue : {0}.'
     'Wu.ExcludeUpgradeHint1'  = 'Elle dure des dizaines de minutes et demande un redémarrage. Pour le faire :'
     'Wu.ExcludeUpgradeHint2'  = 'relancez avec -IncludeFeatureUpdates, ou utilisez les Paramètres.'
+    'Wu.ExcludeKBFmt'         = 'Ignoré par -ExcludeKB : {0}'
+    'Wu.ExcludeKBInvalidFmt'  = 'Valeur -ExcludeKB non valide « {0} » : utilisez KB suivi de chiffres (par exemple KB5034441 ou 5034441).'
     'Wu.NothingSelected'      = 'Rien à installer avec les options actuelles.'
     'Wu.FoundNoneSelectedFmt' = '{0} trouvées, 0 sélectionnées'
     'Wu.AvailableSkippedFmt'  = '{0} disponibles (ignorées)'

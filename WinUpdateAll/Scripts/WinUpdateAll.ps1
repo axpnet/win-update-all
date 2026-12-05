@@ -31,6 +31,7 @@ param(
     [switch]$SkipDefender,
     [switch]$SelfTest,
     [string[]]$Exclude,
+    [string[]]$ExcludeKB,
     [string]$ReportPath,
     [switch]$Quiet,
     [string]$Language,

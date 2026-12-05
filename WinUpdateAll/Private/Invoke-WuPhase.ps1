@@ -9,10 +9,17 @@ function Invoke-WuPhase {
         [switch]$IncludeFeatureUpdates,
         [switch]$IgnorePendingReboot,
         [switch]$WhatIf,
+        [string[]]$ExcludeKB = @(),
         [bool]$PendingReboot = $false
     )
     $catUpgrade = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
     $entries    = New-Object System.Collections.ArrayList
+
+    # Normalized here too: the phase is also reachable through tests and
+    # the values must match the upper-case 'KB<digits>' the search emits.
+    $excludeKBList = @(Resolve-WinUpdateAllExcludeKB -Value $ExcludeKB)
+    $kbSet = @{}
+    foreach ($k in $excludeKBList) { $kbSet[$k] = $true }
 
     Write-Section $script:Strings['Section.Wu']
     if ($SkipWindowsUpdate) {
@@ -112,6 +119,13 @@ function Invoke-WuPhase {
                 Write-Info ("   - {0}{1}  ({2})" -f $tag, $u.Title, $size) -ToConsole:$showList
             }
 
+            # -ExcludeKB: one localized line per skipped update; under
+            # -Quiet the line lands in the log through the UI buffer.
+            $kbSkipped = @($found | Where-Object { $_.KB -and $kbSet.ContainsKey($_.KB) })
+            foreach ($u in $kbSkipped) {
+                Write-Step ($script:Strings['Wu.ExcludeKBFmt'] -f $u.Title)
+            }
+
             $selected = @($normal)
             if ($drivers.Count) {
                 if ($SkipDrivers) {
@@ -135,14 +149,19 @@ function Invoke-WuPhase {
                 }
             }
 
+            # An excluded KB is never selected, whatever the mode: normal,
+            # drivers included, feature updates with -IncludeFeatureUpdates.
+            $selected = @($selected | Where-Object { -not ($_.KB -and $kbSet.ContainsKey($_.KB)) })
+
             if ($selected.Count -eq 0) {
                 Write-Ok $script:Strings['Wu.NothingSelected']
                 $script:Report[$script:Strings['Report.Wu']] =
                     $script:Strings['Wu.FoundNoneSelectedFmt'] -f $found.Count
                 foreach ($u in $found) {
+                    $res = if ($u.KB -and $kbSet.ContainsKey($u.KB)) { 'excluded' } else { 'skipped' }
                     [void]$entries.Add([pscustomobject]@{
                         Title = $u.Title; KB = $u.KB; Kind = $u.Kind
-                        Result = 'skipped'; ResultCode = $null; HResult = $null })
+                        Result = $res; ResultCode = $null; HResult = $null })
                 }
                 $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
                     Status = 'nothing-selected'; Entries = @($entries.ToArray()) }
@@ -153,10 +172,12 @@ function Invoke-WuPhase {
                     $script:Strings['Wu.WhatIfReportFmt'] -f $selected.Count
                 $selIds = @($selected | ForEach-Object { $_.UpdateID })
                 foreach ($u in $found) {
+                    $res = if ($u.KB -and $kbSet.ContainsKey($u.KB)) { 'excluded' }
+                           elseif ($selIds -contains $u.UpdateID) { 'would-install' }
+                           else { 'skipped' }
                     [void]$entries.Add([pscustomobject]@{
                         Title = $u.Title; KB = $u.KB; Kind = $u.Kind
-                        Result = $(if ($selIds -contains $u.UpdateID) { 'would-install' } else { 'skipped' })
-                        ResultCode = $null; HResult = $null })
+                        Result = $res; ResultCode = $null; HResult = $null })
                 }
                 $script:PhaseData['WindowsUpdate'] = [pscustomobject]@{
                     Status = 'what-if'; Entries = @($entries.ToArray()) }
