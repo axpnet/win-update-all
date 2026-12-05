@@ -46,16 +46,24 @@ function Invoke-WingetPhase {
     Write-Info ($script:Strings['Winget.BackendFmt'] -f $scan.Backend)
 
     Write-Info ''
-    $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
-                  ForEach-Object { Write-Info "   $_" -ToConsole:$showList }
-    Write-Info ''
-
     if ($before.Count -eq 0) {
+        # The parsed count decides, not winget's message text (it is
+        # localized): with nothing to upgrade the raw "no package found"
+        # lines are noise on the console. They still go to the log through
+        # the quiet buffer, which Invoke-WinUpdateAll appends at the end.
+        foreach ($l in @($scan.Lines | Where-Object { $_.Trim() -ne '' })) {
+            [void]$script:QuietBuffer.Add("   $l")
+        }
+        Write-Info ''
         Write-Ok $script:Strings['Winget.None']
         $script:Report[$script:Strings['Report.AppWinget']] = $script:Strings['Report.UpToDate']
         $script:PhaseData['Winget'] = [pscustomobject]@{ Status = 'up-to-date'; Backend = $scan.Backend; Packages = @() }
         return
     }
+
+    $scan.Lines | Where-Object { $_.Trim() -ne '' -and $_ -notmatch '^\s*[-\\|/]\s*$' } |
+                  ForEach-Object { Write-Info "   $_" -ToConsole:$showList }
+    Write-Info ''
 
     Write-Info ($script:Strings['Winget.AvailableFmt'] -f $before.Count) -Color White -ToConsole:$showList
 

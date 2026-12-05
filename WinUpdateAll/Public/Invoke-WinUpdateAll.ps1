@@ -470,10 +470,14 @@ function Invoke-WinUpdateAll {
     try { Stop-Transcript | Out-Null } catch { }
 
     # -Quiet: everything that was not the summary lands in the log file.
-    if ($script:Quiet -and $script:QuietBuffer.Count -gt 0 -and
+    # The buffer can also hold lines kept off the console on purpose (the
+    # winget "nothing found" raw output), so it is flushed whenever non-empty.
+    if ($script:QuietBuffer.Count -gt 0 -and
         $script:LogFile -and (Test-Path -LiteralPath $script:LogFile)) {
         try {
-            $detail = @($script:Strings['Ui.QuietDetailHeader']) + $script:QuietBuffer.ToArray()
+            $detail = @()
+            if ($script:Quiet) { $detail += $script:Strings['Ui.QuietDetailHeader'] }
+            $detail += $script:QuietBuffer.ToArray()
             Add-Content -LiteralPath $script:LogFile -Value $detail -Encoding UTF8
         }
         catch { }

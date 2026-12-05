@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   window (`-ClearScreen`, which the desktop shortcut passes). In
   terminals that do not honour the resize, forcing a ~165-column buffer
   made every following line start near column 160.
+- With the winget text backend and nothing to upgrade, winget's own
+  localized "no package found" output is no longer echoed before the
+  "No updates available" line. The decision uses the parsed upgrade
+  count, not the message text; the raw output stays in the log file.
 - `Get-WinUpdateAllStatus` shows `LastSuccessfulWuInstall` in local time
   instead of UTC.
 

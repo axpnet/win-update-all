@@ -253,3 +253,98 @@ Describe 'Invoke-WingetPhase leftover reporting' {
         }
     }
 }
+
+
+Describe 'Invoke-WingetPhase with zero parsed upgrades' {
+
+    BeforeEach {
+        InModuleScope WinUpdateAll {
+            $script:Quiet          = $false
+            $script:QuietBuffer    = New-Object System.Collections.ArrayList
+            $script:PhaseData      = [ordered]@{}
+            $script:Report         = [ordered]@{}
+            $script:RunFailed      = $false
+            $script:RunAborted     = $false
+            $script:HostLines      = New-Object System.Collections.ArrayList
+            $script:SavedStrings   = $script:Strings
+            Set-WinUpdateAllCulture -Culture 'en-US'
+        }
+    }
+
+    AfterEach {
+        InModuleScope WinUpdateAll {
+            $script:Quiet       = $false
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            $script:PhaseData   = $null
+            $script:Report      = $null
+            $script:HostLines   = $null
+            $script:Strings     = $script:SavedStrings
+        }
+    }
+
+    It 'keeps winget "nothing found" output off the console but in the log buffer' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes)
+                $null = $Label, $Work, $ArgumentList, $LimitMinutes
+                [pscustomobject]@{
+                    Output = @('ok'); Status = @(); TimedOut = $false; Error = $null; Seconds = 0 }
+            }
+            Mock Get-WingetUpgradable {
+                param($Source, $Exclude, $Backend)
+                $null = $Source, $Exclude, $Backend
+                [pscustomobject]@{
+                    Backend = 'text'
+                    Lines   = @('Nome      Id          Versione')
+                    Rows    = @()
+                }
+            }
+            Mock Write-Host {
+                param($Object, $ForegroundColor, $NoNewline, $Separator)
+                $null = $ForegroundColor, $NoNewline, $Separator
+                [void]$script:HostLines.Add("$Object")
+            }
+
+            Invoke-WingetPhase -Auto
+
+            $console = ($script:HostLines -join "`n")
+            $console | Should -Not -Match 'Nome'
+            $console | Should -Match 'No updates available'
+            # the raw lines are kept for the log file
+            ($script:QuietBuffer -join "`n") | Should -Match 'Nome'
+            $script:Report[$script:Strings['Report.AppWinget']] |
+                Should -Be $script:Strings['Report.UpToDate']
+        }
+    }
+
+    It 'still echoes the raw table when packages were parsed' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes)
+                $null = $Label, $Work, $ArgumentList, $LimitMinutes
+                [pscustomobject]@{
+                    Output = @('ok'); Status = @(); TimedOut = $false; Error = $null; Seconds = 0 }
+            }
+            Mock Get-WingetUpgradable {
+                param($Source, $Exclude, $Backend)
+                $null = $Source, $Exclude, $Backend
+                [pscustomobject]@{
+                    Backend = 'text'
+                    Lines   = @('Nome      Id          Versione')
+                    Rows    = @([pscustomobject]@{ Name = 'Vendor App'; Id = 'Vendor.App'; From = '1.0'; To = '2.0'; Source = '' })
+                }
+            }
+            Mock Write-Host {
+                param($Object, $ForegroundColor, $NoNewline, $Separator)
+                $null = $ForegroundColor, $NoNewline, $Separator
+                [void]$script:HostLines.Add("$Object")
+            }
+
+            Invoke-WingetPhase -WhatIf
+
+            ($script:HostLines -join "`n") | Should -Match 'Nome'
+        }
+    }
+}
