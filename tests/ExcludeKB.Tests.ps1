@@ -62,6 +62,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             )
             Mock Invoke-Watched {
                 param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $Work, $LimitMinutes, $HeartbeatSeconds
                 if ($Label -eq 'Windows Update search') {
                     return [pscustomobject]@{ Output = $updates; Status = @(); TimedOut = $false; Error = $null; Seconds = 1 }
                 }
@@ -97,6 +98,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             )
             Mock Invoke-Watched {
                 param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $Work, $LimitMinutes, $HeartbeatSeconds
                 if ($Label -eq 'Windows Update search') {
                     return [pscustomobject]@{ Output = $updates; Status = @(); TimedOut = $false; Error = $null; Seconds = 1 }
                 }
@@ -128,6 +130,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             )
             Mock Invoke-Watched {
                 param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds
                 return [pscustomobject]@{ Output = $updates; Status = @(); TimedOut = $false; Error = $null; Seconds = 1 }
             }
 
@@ -146,6 +149,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             )
             Mock Invoke-Watched {
                 param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds
                 return [pscustomobject]@{ Output = $updates; Status = @(); TimedOut = $false; Error = $null; Seconds = 1 }
             }
 
@@ -199,6 +203,9 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
                       $PendingReboot, $ExcludeKB)
+                $null = $CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
+                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
+                       $PendingReboot
                 $script:WuArgs = @($ExcludeKB)
             }
 
@@ -229,6 +236,9 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
                       $PendingReboot, $ExcludeKB)
+                $null = $CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
+                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
+                       $PendingReboot
                 $script:WuArgs = @($ExcludeKB)
             }
 
@@ -259,6 +269,9 @@ Describe 'Invoke-WinUpdateAll -ExcludeKB plumbing' {
                 param($CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
                       $PendingReboot, $ExcludeKB)
+                $null = $CheckOnly, $Auto, $SkipWindowsUpdate, $SkipDrivers,
+                       $IncludeFeatureUpdates, $IgnorePendingReboot, $WhatIf,
+                       $PendingReboot
                 $script:WuArgs = @($ExcludeKB)
             }
 
