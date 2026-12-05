@@ -46,8 +46,18 @@ function Invoke-Watched {
     $next = $HeartbeatSeconds
     $progressSeen = 0
     $progressIds  = @{}
-    while ($true) {
-        foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
+    # The job's output is read straight from its child job, never with
+    # Receive-Job: on PowerShell 7 Receive-Job also draws the job's own
+    # progress records on the host, whatever $ProgressPreference or
+    # -ProgressAction say. That second copy has the job's ids (1, 2), so it
+    # replaced the run bar and duplicated every relayed bar. Errors are read
+    # from ChildJobs[0].Error below, as before.
+    $outSeen = 0
+    $drainOutput = {
+        $out = $job.ChildJobs[0].Output
+        $count = $out.Count
+        for ($i = $outSeen; $i -lt $count; $i++) {
+            $item = $out[$i]
             if (($item -is [string]) -and $item.StartsWith('::')) {
                 $line = $item.Substring(2)
                 Write-Info ("       " + $line)
@@ -57,6 +67,10 @@ function Invoke-Watched {
                 [void]$results.Add($item)
             }
         }
+        $outSeen = $count
+    }
+    while ($true) {
+        . $drainOutput
         if ($ProgressId -gt 0 -and $job.ChildJobs.Count) {
             # Progress records live next to the output stream, not in it:
             # Receive-Job never returns them. They accumulate in
@@ -89,6 +103,7 @@ function Invoke-Watched {
             $next += if ($sw.Elapsed.TotalMinutes -lt 2) { 15 } else { 60 }
         }
         if ($LimitMinutes -gt 0 -and $sw.Elapsed.TotalMinutes -ge $LimitMinutes) { $timedOut = $true; break }
+        Sync-ProgressBar
         Start-Sleep -Milliseconds 400
     }
     $sw.Stop()
@@ -96,16 +111,7 @@ function Invoke-Watched {
         Stop-Job -Job $job -ErrorAction SilentlyContinue
     }
     else {
-        foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
-            if (($item -is [string]) -and $item.StartsWith('::')) {
-                $line = $item.Substring(2)
-                Write-Info ("       " + $line)
-                [void]$status.Add($line)
-            }
-            elseif ($null -ne $item) {
-                [void]$results.Add($item)
-            }
-        }
+        . $drainOutput
         $errs = @($job.ChildJobs[0].Error)
         # On PowerShell 7 a failed job leaves .Error empty; the reason is in
         # JobStateInfo.Reason instead. Windows PowerShell 5.1 fills .Error.

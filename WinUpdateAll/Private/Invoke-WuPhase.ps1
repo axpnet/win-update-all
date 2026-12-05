@@ -277,6 +277,9 @@ function Invoke-WuPhase {
                 $wuArgs += $script:Strings['Progress.ItemFmt']
                 $wuArgs += $script:Strings['Progress.PctFmt']
                 $wuArgs += $script:Strings['Wu.Job.AsyncFallbackFmt']
+                $wuArgs += $script:Strings['Wu.ResultNames']
+                # The COM factory stays the last argument: the job tests
+                # replace it with fake WUA objects.
                 $wuArgs += $wuCtxSource
 
                 $inst = Invoke-Watched -Label 'Windows Update' -LimitMinutes $limit `
@@ -285,7 +288,7 @@ function Invoke-WuPhase {
                     param($ids, $mReRead, $mDownloading, $mDownloadDone, $mInstalling,
                           $mEmpty, $mNoDownload, $mBusy,
                           $actDownload, $actInstall, $itemFmt, $pctFmt, $mAsyncFail,
-                          $ctxSource)
+                          $resultNames, $ctxSource)
                     $ctx = & ([scriptblock]::Create($ctxSource))
                     $s   = $ctx.Session
                     $mReRead
@@ -392,7 +395,11 @@ public static class WinUpdateAllWuaCallbacks
                     else {
                         $dr = $d.Download()
                     }
-                    $mDownloadDone -f $dr.ResultCode
+                    # OperationResultCode 0..5, named in the run's language.
+                    $rc     = [int]$dr.ResultCode
+                    $rcName = @($resultNames -split '\|')
+                    $rcText = if ($rc -ge 0 -and $rc -lt $rcName.Count) { $rcName[$rc] } else { '?' }
+                    $mDownloadDone -f $rc, $rcText
 
                     $toInstall = & $ctx.NewCollection
                     $titles    = @()

@@ -40,4 +40,43 @@ function Write-ProgressBar {
     }
     if ($Completed) { $wp['Completed'] = $true }
     try { Write-Progress @wp } catch { }
+
+    # PowerShell 7 draws a record only when it arrives at least ~200 ms
+    # after the previous one: the last of a quick burst (a phase that ends
+    # at once, then the next phase's bar) can stay undrawn until the next
+    # record, which in a long silent phase means the bar shows the wrong
+    # step for a minute. Remember the last state of every open bar so
+    # Sync-ProgressBar can draw it again once the burst is over.
+    if ($Completed) {
+        [void]$script:ProgressLive.Remove($Id)
+        if ($Id -eq $script:ProgressRootId -or $script:ProgressLive.Count -eq 0) {
+            $script:ProgressLive.Clear()
+            $script:ProgressDirty = $false
+        }
+    }
+    else {
+        $script:ProgressLive[$Id] = $wp
+        $script:ProgressDirty     = $true
+    }
+    $script:ProgressLastDraw = [DateTime]::UtcNow
+}
+
+function Sync-ProgressBar {
+    <#
+        Draws the open bars again, parents first, when a record was written
+        since the last sync and the last record is at least 250 ms old, so
+        PowerShell 7's rate limit has let the redraw through. Cheap and
+        idempotent: Invoke-Watched calls it on every poll.
+    #>
+    [CmdletBinding()]
+    param()
+    if (-not $script:ProgressDirty -or $script:ProgressLive.Count -eq 0) { return }
+    if (([DateTime]::UtcNow - $script:ProgressLastDraw).TotalMilliseconds -lt 250) { return }
+    $ProgressPreference = 'Continue'
+    foreach ($id in @($script:ProgressLive.Keys | Sort-Object)) {
+        $wp = $script:ProgressLive[$id]
+        try { Write-Progress @wp } catch { }
+    }
+    $script:ProgressDirty    = $false
+    $script:ProgressLastDraw = [DateTime]::UtcNow
 }

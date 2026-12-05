@@ -148,6 +148,23 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'reads the job output without Receive-Job (it redraws job progress on PowerShell 7)' {
+        InModuleScope WinUpdateAll {
+            # On PowerShell 7 Receive-Job draws the job's own progress
+            # records on the host, ignoring $ProgressPreference and
+            # -ProgressAction: a second copy of every bar, with the job's ids.
+            Mock Receive-Job { }
+            $r = Invoke-Watched -Label 'no receive' -Work {
+                '::status line'
+                'value'
+            }
+            $r.Error  | Should -BeNullOrEmpty
+            $r.Output | Should -Be @('value')
+            $r.Status | Should -Be @('status line')
+            Should -Invoke Receive-Job -Times 0 -Exactly
+        }
+    }
+
     It 'draws no bars when progress UI is off or the run is quiet' {
         InModuleScope WinUpdateAll {
             $calls = New-Object System.Collections.ArrayList

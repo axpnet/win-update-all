@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   --exact`) instead of `winget upgrade --all`, inside the same single
   watched job and 45-minute limit, so the progress bar can name the
   package being installed. The outcome is still checked by the re-scan.
+- The Windows Update download line names its result ("succeeded",
+  "failed", ...) next to the code, and the Defender line says the
+  definitions were published on that date instead of "as of".
 
 ### Fixed
 
@@ -50,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   window (`-ClearScreen`, which the desktop shortcut passes). In
   terminals that do not honour the resize, forcing a ~165-column buffer
   made every following line start near column 160.
+- With `-ClearScreen` on a window that cannot reach 165 columns, the
+  buffer is fitted to the window it got and the view starts at column 0:
+  a wider buffer left a horizontal scroll bar and cut the first character
+  of every line.
 - With the winget text backend and nothing to upgrade, winget's own
   localized "no package found" output is no longer echoed before the
   "No updates available" line. The decision uses the parsed upgrade

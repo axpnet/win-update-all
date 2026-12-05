@@ -20,6 +20,9 @@ $script:Quiet        = $false
 $script:QuietBuffer  = New-Object System.Collections.ArrayList
 $script:ProgressUi   = $null
 $script:ProgressRootId = 0
+$script:ProgressLive   = @{}
+$script:ProgressDirty  = $false
+$script:ProgressLastDraw = [DateTime]::MinValue
 $script:SelfTestResults = @()
 
 # Localized strings. en-US is the base culture; it-IT carries the original

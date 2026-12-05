@@ -170,6 +170,8 @@ Describe 'Invoke-WuPhase install job progress' {
             $res.Overall | Should -Be 2
             $res.Count   | Should -Be 2
             @($res.Per).Count | Should -Be 2
+            # The download result code comes with its name, not bare.
+            $run.Status | Should -Contain 'Download finished: in progress (code 1).'
 
             $dl = @($script:ProgressCalls | Where-Object {
                 -not $_.Completed -and $_.Activity -eq 'Downloading updates' })

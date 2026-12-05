@@ -44,7 +44,7 @@ function Initialize-WinUpdateAllUi {
     # two for safety.
     $steps = New-Object System.Collections.ArrayList
     try {
-        $ui  = $Host.UI.RawUI
+        $ui  = Get-WinUpdateAllRawUi
         $w0  = $ui.WindowSize
         $b0  = $ui.BufferSize
         $cap  = $ui.MaxWindowSize
@@ -98,6 +98,29 @@ function Initialize-WinUpdateAllUi {
             $buf = $ui.BufferSize; $buf.Height = 9999
             $ui.BufferSize = $buf
             [void]$steps.Add($script:Strings['Ui.Step.Scrollback'])
+        }
+        catch { }
+
+        # The window can come out narrower than the 165 columns asked for
+        # (a smaller screen, a remote session). A buffer wider than the
+        # window gives a horizontal scroll bar, and conhost may leave the
+        # view shifted, so every line loses its first characters: fit the
+        # buffer to the window it really got and bring the view to column 0.
+        try {
+            $win = $ui.WindowSize
+            $buf = $ui.BufferSize
+            if ($win.Width -gt 0 -and $buf.Width -gt $win.Width) {
+                $buf.Width = $win.Width
+                $ui.BufferSize = $buf
+            }
+        }
+        catch { }
+        try {
+            $pos = $ui.WindowPosition
+            if ($pos.X -ne 0) {
+                $pos.X = 0
+                $ui.WindowPosition = $pos
+            }
         }
         catch { }
         }
