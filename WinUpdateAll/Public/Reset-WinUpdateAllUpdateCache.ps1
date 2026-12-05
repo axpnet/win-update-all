@@ -232,6 +232,8 @@ function Reset-WinUpdateAllUpdateCache {
                                 $leaf = Split-Path -Leaf $r.From
                                 try {
                                     Rename-Item -LiteralPath $r.To -NewName $leaf -ErrorAction Stop
+                                    # put back: no longer reported as renamed
+                                    [void]$renamed.Remove($r)
                                 }
                                 catch {
                                     Write-Err ($script:Strings['Cache.RollbackFailedFmt'] -f $r.To, $leaf)

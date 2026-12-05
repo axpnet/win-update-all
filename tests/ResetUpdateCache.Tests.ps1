@@ -284,6 +284,8 @@ Describe 'Reset-WinUpdateAllUpdateCache' {
             $back = @($script:RenameCalls | Where-Object {
                 $_.Path -like '*.bak-*' -and $_.New -eq 'SoftwareDistribution' })
             $back.Count | Should -Be 1
+            # a folder put back is no longer reported as renamed
+            @($result.Renamed).Count | Should -Be 0
             @($script:StartedCalls) | Should -Contain 'wuauserv'
         }
     }
