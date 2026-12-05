@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'WinUpdateAll.psm1'
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.1.1'
     GUID                 = '7f3a9c21-4d58-4e6b-9a01-2c8f5d6e7b90'
     Author               = 'WinUpdateAll contributors'
     Description          = 'Updates Windows apps (winget), Microsoft Store apps, Windows Update and Microsoft Defender definitions.'
