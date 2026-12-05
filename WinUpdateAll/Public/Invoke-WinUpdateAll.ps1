@@ -283,15 +283,23 @@ function Invoke-WinUpdateAll {
         Write-Info "       $($script:Strings['Reboot.Advisory.Hint'])"
     }
 
-    Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
-                              -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
-    Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
-    Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
-                              -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
-                              -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
-                              -ExcludeKB $effExcludeKB `
-                              -PendingReboot:($pending.Count -gt 0)
-    Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+    # $script:RunInProgress lets Reset-WinUpdateAllUpdateCache refuse to
+    # touch the cache while an install phase is running.
+    $script:RunInProgress = $true
+    try {
+        Invoke-WingetPhase       -CheckOnly:$CheckOnly -Auto:$Auto -SkipWinget:$SkipWinget `
+                                  -WhatIf:$whatIf -Exclude $effExclude -WingetBackend $effWingetBackend
+        Invoke-StorePhase        -CheckOnly:$CheckOnly -SkipStore:$effSkipStore -WhatIf:$whatIf
+        Invoke-WuPhase           -CheckOnly:$CheckOnly -Auto:$Auto -SkipWindowsUpdate:$SkipWindowsUpdate `
+                                  -SkipDrivers:$effSkipDrivers -IncludeFeatureUpdates:$effFeature `
+                                  -IgnorePendingReboot:$IgnorePendingReboot -WhatIf:$whatIf `
+                                  -ExcludeKB $effExcludeKB `
+                                  -PendingReboot:($pending.Count -gt 0)
+        Invoke-DefenderPhase     -CheckOnly:$CheckOnly -SkipDefender:$effSkipDef -WhatIf:$whatIf
+    }
+    finally {
+        $script:RunInProgress = $false
+    }
 
     # ============================================================== RIEPILOGO ===
     $rebootEnd = Get-PendingRebootState
