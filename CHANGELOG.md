@@ -22,6 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   elevation, refuses while an install or a WinUpdateAll run is in progress,
   and honors `-WhatIf` and `-Confirm`. Returns a
   `WinUpdateAll.CacheResetResult` object.
+- `Reset-WinUpdateAllUpdateCache` asks for confirmation once instead of
+  once per step: declining leaves everything untouched (`Status`
+  `cancelled`, a new value). Services that were running are always
+  started again, including running dependents of the stopped services,
+  and a service that does not come back up fails the run with a manual
+  `Start-Service` hint. A failed rename rolls back the folders already
+  renamed, and `-WhatIf` prints only the plan in the conditional form.
 
 ## [0.1.1] - 2026-12-05
 

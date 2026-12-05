@@ -310,10 +310,13 @@ folders by hand once updates work again.
 
 The command needs an elevated session, refuses to run while a Windows
 Update install or a WinUpdateAll run is in progress, and asks for
-confirmation (`-Confirm:$false` skips the prompt). Every step honors
-`-WhatIf`. It returns a `WinUpdateAll.CacheResetResult` object with the
-per-service before/after state, the renamed folders and a `Status` of
-`done`, `what-if`, `refused` or `failed`.
+confirmation once before touching anything (`-Confirm:$false` skips the
+prompt, a single No leaves the system untouched). Running services that
+depend on the stopped ones are restarted too, and a failed rename rolls
+back the folders already renamed. `-WhatIf` prints only the plan in the
+conditional form. It returns a `WinUpdateAll.CacheResetResult` object
+with the per-service before/after state, the renamed folders and a
+`Status` of `done`, `what-if`, `cancelled`, `refused` or `failed`.
 
 ```powershell
 Reset-WinUpdateAllUpdateCache -WhatIf
