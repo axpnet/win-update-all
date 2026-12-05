@@ -41,6 +41,39 @@ Describe 'Initialize-WinUpdateAllUi resize gating' {
     }
 }
 
+Describe 'Initialize-WinUpdateAllUi on a window narrower than 165 columns' {
+
+    It 'fits the buffer to the window it got and shows column 0' {
+        InModuleScope WinUpdateAll {
+            $savedWt = $env:WT_SESSION
+            $savedStrings = $script:Strings
+            Remove-Item Env:WT_SESSION -ErrorAction SilentlyContinue
+            Set-WinUpdateAllCulture -Culture 'en-US'
+            # A console that cannot go past 140 columns (smaller screen,
+            # remote session) and whose view starts at column 1, as seen on
+            # a Windows 11 machine: "packend winget", "inUpdateAll [...]".
+            $fake = [pscustomobject]@{
+                WindowSize            = New-Object System.Management.Automation.Host.Size 120, 30
+                BufferSize            = New-Object System.Management.Automation.Host.Size 120, 3000
+                MaxWindowSize         = New-Object System.Management.Automation.Host.Size 140, 50
+                MaxPhysicalWindowSize = New-Object System.Management.Automation.Host.Size 140, 50
+                WindowPosition        = New-Object System.Management.Automation.Host.Coordinates 1, 0
+            }
+            Mock Get-WinUpdateAllRawUi { $fake }
+            try {
+                Initialize-WinUpdateAllUi -ResizeConsole
+                $fake.WindowSize.Width     | Should -Be 140
+                $fake.BufferSize.Width     | Should -Be 140
+                $fake.WindowPosition.X     | Should -Be 0
+            }
+            finally {
+                if ($savedWt) { $env:WT_SESSION = $savedWt }
+                $script:Strings = $savedStrings
+            }
+        }
+    }
+}
+
 Describe 'Invoke-WinUpdateAll passes -ResizeConsole only with -ClearScreen' {
 
     BeforeEach {
