@@ -179,7 +179,7 @@ Describe 'Invoke-WingetPhase leftover reporting' {
         }
     }
 
-    It 'still uses winget upgrade --all when there are no exclusions' {
+    It 'upgrades the scanned packages one by one even without exclusions' {
         InModuleScope WinUpdateAll {
             $script:Quiet       = $true
             $script:QuietBuffer = New-Object System.Collections.ArrayList
@@ -213,8 +213,12 @@ Describe 'Invoke-WingetPhase leftover reporting' {
 
                 Invoke-WingetPhase -Auto
 
-                $script:UpgradeWork.ToString() | Should -Match '--all'
-                $script:UpgradeArgs | Should -BeNullOrEmpty
+                $workText = $script:UpgradeWork.ToString()
+                $workText | Should -Not -Match '--all'
+                $workText | Should -Match '--id'
+                $workText | Should -Match '--exact'
+                $ids = @($script:UpgradeArgs)[0]
+                @($ids) | Should -Contain 'Vendor.App'
             }
             finally {
                 $script:Quiet       = $false
@@ -250,6 +254,103 @@ Describe 'Invoke-WingetPhase leftover reporting' {
 
             @($script:PhaseData['Winget'].Packages | Where-Object Result -eq 'would-update').Count | Should -Be 1
             $script:UpgradeJobRan | Should -BeFalse
+        }
+    }
+
+    It 'runs N packages in one real job and relays N progress steps' {
+        InModuleScope WinUpdateAll {
+            $script:Quiet          = $false
+            $script:QuietBuffer    = New-Object System.Collections.ArrayList
+            $script:PhaseData      = [ordered]@{}
+            $script:Report         = [ordered]@{}
+            $script:RunFailed      = $false
+            $script:RunAborted     = $false
+            $script:ProgressUi     = $true
+            $script:ProgressRootId = 1
+            $script:ProgressCalls  = New-Object System.Collections.ArrayList
+            $script:ScanCalls      = 0
+            $savedStrings          = $script:Strings
+            Set-WinUpdateAllCulture -Culture 'en-US'
+            $fakeBin = Join-Path $env:TEMP ('wuafake-{0}' -f $PID)
+            $oldPath = $env:PATH
+            try {
+                $null = New-Item -ItemType Directory -Path $fakeBin -Force
+                Set-Content -LiteralPath (Join-Path $fakeBin 'winget.cmd') `
+                    -Value "@echo off`r`necho Download progress 42%%`r`necho Install finished`r`n" `
+                    -Encoding ASCII
+                $env:PATH = "$fakeBin;$oldPath"
+
+                Mock Write-Progress {
+                    param($Activity, $Status, $PercentComplete, $CurrentOperation,
+                          $Id, $ParentId, $Completed)
+                    [void]$script:ProgressCalls.Add([pscustomobject]@{
+                        Activity = $Activity; Status = $Status
+                        PercentComplete = $PercentComplete
+                        CurrentOperation = $CurrentOperation
+                        Id = $Id; ParentId = $ParentId; Completed = [bool]$Completed })
+                }
+                Mock Get-Command { [pscustomobject]@{ Name = 'winget.exe' } }
+                Mock Get-WingetUpgradable {
+                    param($Source, $Exclude, $Backend)
+                    $null = $Source, $Exclude, $Backend
+                    $script:ScanCalls++
+                    if ($script:ScanCalls -eq 1) {
+                        [pscustomobject]@{
+                            Lines = @('header')
+                            Rows  = @(
+                                [pscustomobject]@{ Name = 'App A'; Id = 'Vendor.AppA'; From = '1.0'; To = '2.0'; Source = '' }
+                                [pscustomobject]@{ Name = 'App B'; Id = 'Vendor.AppB'; From = '1.0'; To = '2.0'; Source = '' })
+                            Backend = 'text' }
+                    }
+                    else {
+                        [pscustomobject]@{ Lines = @(); Rows = @(); Backend = 'text' }
+                    }
+                }
+                $script:RealWatched = ${function:Invoke-Watched}
+                Mock Invoke-Watched {
+                    param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds,
+                          $ProgressId, $ProgressParentId)
+                    if ($Label -eq 'winget upgrade') {
+                        return & $script:RealWatched -Label $Label -Work $Work `
+                            -ArgumentList $ArgumentList -LimitMinutes $LimitMinutes `
+                            -HeartbeatSeconds $HeartbeatSeconds -ProgressId $ProgressId `
+                            -ProgressParentId $ProgressParentId
+                    }
+                    [pscustomobject]@{
+                        Output = @('ok'); Status = @()
+                        TimedOut = $false; Error = $null; Seconds = 0 }
+                }
+
+                Invoke-WingetPhase -Auto
+
+                $live = @($script:ProgressCalls | Where-Object {
+                    -not $_.Completed -and $_.Activity -eq 'Updating packages' })
+                @($live.Status | Where-Object { $_ -eq '1 of 2: App A' }).Count | Should -BeGreaterThan 0
+                @($live.Status | Where-Object { $_ -eq '2 of 2: App B' }).Count | Should -BeGreaterThan 0
+                @($live.PercentComplete) | Should -Contain 0
+                @($live.PercentComplete) | Should -Contain 50
+                @($live.PercentComplete) | Should -Contain 100
+                @($live.CurrentOperation) | Should -Contain '42%'
+                $live[0].Id | Should -Be 20
+                @($script:ProgressCalls | Where-Object { $_.Completed -and $_.Id -eq 20 }).Count |
+                    Should -Be 1
+                @($script:PhaseData['Winget'].Packages |
+                    Where-Object Result -eq 'updated').Count | Should -Be 2
+            }
+            finally {
+                $env:PATH = $oldPath
+                Remove-Item -LiteralPath $fakeBin -Recurse -Force -ErrorAction SilentlyContinue
+                $script:Quiet          = $false
+                $script:QuietBuffer    = New-Object System.Collections.ArrayList
+                $script:PhaseData      = $null
+                $script:Report         = $null
+                $script:ProgressUi     = $null
+                $script:ProgressRootId = 0
+                $script:ProgressCalls  = $null
+                $script:ScanCalls      = $null
+                $script:RealWatched    = $null
+                $script:Strings        = $savedStrings
+            }
         }
     }
 }
