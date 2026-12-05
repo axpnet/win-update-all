@@ -24,6 +24,7 @@
     'Ui.Step.WindowFailed'    = 'ventana no redimensionable'
     'Ui.Step.LimitsUnusable'  = 'límites inutilizables, ventana sin cambios'
     'Ui.Step.Scrollback'      = 'historial 9999'
+    'Ui.Step.ResizeSkipped'   = 'redimensionamiento omitido (la ventana no pertenece a la ejecución)'
 
     # Elevation
     'Elev.Required'           = 'Se requieren privilegios de administrador: relanzando con UAC...'

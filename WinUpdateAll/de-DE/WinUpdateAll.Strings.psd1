@@ -24,6 +24,7 @@
     'Ui.Step.WindowFailed'    = 'Fenster nicht vergrößerbar'
     'Ui.Step.LimitsUnusable'  = 'Grenzen unbrauchbar, Fenster unverändert'
     'Ui.Step.Scrollback'      = 'Scrollback 9999'
+    'Ui.Step.ResizeSkipped'   = 'Größenänderung übersprungen (das Fenster gehört nicht zum Lauf)'
 
     # Elevation
     'Elev.Required'           = 'Administratorrechte erforderlich: Neustart mit UAC...'

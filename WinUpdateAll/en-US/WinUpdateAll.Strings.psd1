@@ -24,6 +24,7 @@
     'Ui.Step.WindowFailed'    = 'window not resizable'
     'Ui.Step.LimitsUnusable'  = 'limits unusable, window unchanged'
     'Ui.Step.Scrollback'      = 'scrollback 9999'
+    'Ui.Step.ResizeSkipped'   = 'resize skipped (the run does not own the window)'
 
     # Elevation
     'Elev.Required'           = 'Administrator privileges required: relaunching with UAC...'

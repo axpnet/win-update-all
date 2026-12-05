@@ -182,7 +182,7 @@ function Invoke-WinUpdateAll {
     if (-not $effLanguage -and $cfg) { $effLanguage = $cfg['language'] }
     Set-WinUpdateAllCulture -Culture $effLanguage
 
-    Initialize-WinUpdateAllUi
+    Initialize-WinUpdateAllUi -ResizeConsole:$ClearScreen
     if ($cfgErr) { Write-Warn $cfgErr }
 
     # ReportPath is validated before anything runs: an unknown extension

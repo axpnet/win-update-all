@@ -24,6 +24,7 @@
     'Ui.Step.WindowFailed'    = 'finestra non ridimensionabile'
     'Ui.Step.LimitsUnusable'  = 'limiti non utilizzabili, finestra invariata'
     'Ui.Step.Scrollback'      = 'scrollback 9999'
+    'Ui.Step.ResizeSkipped'   = 'ridimensionamento saltato (la finestra non appartiene all''esecuzione)'
 
     # Elevation
     'Elev.Required'           = 'Servono i privilegi di amministratore: rilancio con UAC...'

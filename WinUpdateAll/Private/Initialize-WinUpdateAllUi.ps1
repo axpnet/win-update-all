@@ -9,9 +9,16 @@ function Initialize-WinUpdateAllUi {
 
         $script:UiReport records what actually happened so -SelfTest can show
         it: the resize cannot be judged from the on-screen text alone.
+
+        The resize runs only with -ResizeConsole: the run owns its window
+        (the desktop shortcut passes -ClearScreen). In an integrated
+        terminal that does not honour the resize, forcing a ~165-column
+        buffer made every later line start near column 160.
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [switch]$ResizeConsole
+    )
     try {
         [Console]::OutputEncoding = [Text.Encoding]::UTF8
         $OutputEncoding = [Text.Encoding]::UTF8
@@ -40,6 +47,13 @@ function Initialize-WinUpdateAllUi {
         $ui  = $Host.UI.RawUI
         $w0  = $ui.WindowSize
         $b0  = $ui.BufferSize
+        $cap  = $ui.MaxWindowSize
+        $phys = $ui.MaxPhysicalWindowSize
+
+        if (-not $ResizeConsole) {
+            [void]$steps.Add($script:Strings['Ui.Step.ResizeSkipped'])
+        }
+        else {
         $wantW = 165
         $wantH = 45
 
@@ -58,8 +72,6 @@ function Initialize-WinUpdateAllUi {
             [void]$steps.Add($script:Strings['Ui.Step.BufferFailed'] -f $_.Exception.GetType().Name)
         }
 
-        $cap  = $ui.MaxWindowSize
-        $phys = $ui.MaxPhysicalWindowSize
         $tw   = [Math]::Min($wantW, [Math]::Min($cap.Width,  $phys.Width))
         $th   = [Math]::Min($wantH, [Math]::Min($cap.Height, $phys.Height))
 
@@ -88,6 +100,7 @@ function Initialize-WinUpdateAllUi {
             [void]$steps.Add($script:Strings['Ui.Step.Scrollback'])
         }
         catch { }
+        }
 
         $script:UiReport = $script:Strings['Ui.ClassicReport'] -f
             $cap.Width, $cap.Height, $phys.Width, $phys.Height,

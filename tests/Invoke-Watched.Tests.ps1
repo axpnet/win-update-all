@@ -97,4 +97,37 @@ Describe 'Invoke-Watched' {
             }
         }
     }
+
+    It 'heartbeat lines are single unpadded lines (newline-terminated by Write-Host)' {
+        InModuleScope WinUpdateAll {
+            $savedStrings = $script:Strings
+            $script:Quiet = $true
+            $script:QuietBuffer = New-Object System.Collections.ArrayList
+            $script:UiLines = New-Object System.Collections.ArrayList
+            try {
+                Set-WinUpdateAllCulture -Culture 'en-US'
+                Mock Write-Info { param($Text, $Color, $ToConsole)
+                    $null = $Color, $ToConsole
+                    [void]$script:UiLines.Add($Text) }
+                $null = Invoke-Watched -Label 'newline job' -HeartbeatSeconds 0.5 -Work {
+                    Start-Sleep -Seconds 2
+                    'done'
+                }
+                $beats = @($script:UiLines | Where-Object { $_ -match 'running for' })
+                $beats.Count | Should -BeGreaterThan 0
+                foreach ($b in $beats) {
+                    # one Write-Info call is one console line: Write-Host ends it
+                    # with a real newline and nothing pads it to the buffer width
+                    $b | Should -Be $b.TrimEnd()
+                    $b | Should -Not -Match '\s{4,}$'
+                }
+            }
+            finally {
+                $script:Quiet = $false
+                $script:QuietBuffer = New-Object System.Collections.ArrayList
+                $script:UiLines = $null
+                $script:Strings = $savedStrings
+            }
+        }
+    }
 }

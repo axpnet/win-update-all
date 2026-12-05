@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The console window and buffer are resized only when the run owns its
+  window (`-ClearScreen`, which the desktop shortcut passes). In
+  terminals that do not honour the resize, forcing a ~165-column buffer
+  made every following line start near column 160.
 - `Get-WinUpdateAllStatus` shows `LastSuccessfulWuInstall` in local time
   instead of UTC.
 
