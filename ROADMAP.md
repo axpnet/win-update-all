@@ -3,7 +3,7 @@
 This is a direction, not a promise of dates. Priorities can change with
 feedback from people who use WinUpdateAll on real machines.
 
-## Now: 0.2.x
+## Now: 0.3.x
 
 - The PowerShell module for Windows PowerShell 5.1 and PowerShell 7, with
   the commands described in the [README](README.md).
@@ -14,12 +14,6 @@ feedback from people who use WinUpdateAll on real machines.
 
 ## Next
 
-- A choice of PowerShell for the desktop shortcut and the scheduled task:
-  `-PowerShell 5.1|7` on `New-WinUpdateAllShortcut` and
-  `Register-WinUpdateAllTask`, plus an optional `powershell` config key.
-  Windows PowerShell 5.1 stays the default; with 7 the command refuses
-  clearly when `pwsh.exe` is missing instead of creating a shortcut that
-  does not start.
 - A winget package, so that `winget install WinUpdateAll` installs the
   module and offers to create the desktop shortcut.
 - The structured `Microsoft.WinGet.Client` backend becomes the recommended
