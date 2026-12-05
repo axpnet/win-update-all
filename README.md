@@ -270,6 +270,7 @@ Set-WinUpdateAllConfig -Clear                           # back to defaults
 | `language` | string | none | Display language |
 | `wingetBackend` | string | `auto` | `auto`, `client` or `text` |
 | `checkForUpdate` | boolean | `true` | Ask the PowerShell Gallery once a day for a newer WinUpdateAll and print a notice |
+| `powershell` | string | `5.1` | Shell for the desktop shortcut and the scheduled task: `5.1` or `7` (`pwsh.exe`) |
 
 Example file:
 
@@ -281,7 +282,8 @@ Example file:
   "logRetention": 30,
   "language": "en-US",
   "wingetBackend": "auto",
-  "checkForUpdate": true
+  "checkForUpdate": true,
+  "powershell": "5.1"
 }
 ```
 
@@ -293,7 +295,9 @@ unknown key, `Invoke-WinUpdateAll` warns and runs with the defaults, while
 
 `Register-WinUpdateAllTask` creates a task that runs
 `Invoke-WinUpdateAll -Auto -Quiet -ReportPath <file>` with Windows PowerShell
-5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`). Registering and
+5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass`) by default;
+`-PowerShell 7` (or `"powershell": "7"` in `config.json`) targets `pwsh.exe`
+instead and refuses when it is not installed. Registering and
 removing the task need an elevated window; `-WhatIf` previews work without.
 
 ```powershell
@@ -312,6 +316,7 @@ Unregister-WinUpdateAllTask
 | `-IncludeFeatureUpdates` | off | Adds the switch to the task |
 | `-Force` | off | Replaces an existing task with the same name |
 | `-Language` | none | Language of the registration messages only |
+| `-PowerShell` | `5.1` | Shell for the task: `5.1` or `7` (`pwsh.exe`); the config key `powershell` is the fallback |
 
 How the task runs:
 
@@ -329,7 +334,9 @@ How the task runs:
 ### Desktop shortcut
 
 `New-WinUpdateAllShortcut` creates a shortcut that opens an interactive run
-in Windows PowerShell 5.1 and asks for elevation when launched. It starts
+in Windows PowerShell 5.1 and asks for elevation when launched.
+`-PowerShell 7` (or `"powershell": "7"` in `config.json`) targets `pwsh.exe`
+instead and refuses when it is not installed. It starts
 the run on a clean window (`-ClearScreen`). Like the task, it imports the
 version-less module folder so it survives `Update-Module`; the icon is
 copied to `%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll.ico` and the working
@@ -339,6 +346,7 @@ directory is your user profile, not the module folder. Shortcuts created by
 ```powershell
 New-WinUpdateAllShortcut                        # WinUpdateAll.lnk on the desktop
 New-WinUpdateAllShortcut -Name 'Update this PC.lnk' -Path 'D:\Tools'
+New-WinUpdateAllShortcut -PowerShell 7    # run under pwsh.exe instead
 ```
 
 ### History

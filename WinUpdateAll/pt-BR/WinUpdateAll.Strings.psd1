@@ -247,10 +247,14 @@
     'Config.PathFmt'          = 'Arquivo de configuração: {0}'
     'Config.InvalidWingetBackendFmt' = 'Valor wingetBackend inválido "{0}" na configuração; usando "auto".'
     'Config.InvalidLogRetentionFmt'  = 'Valor logRetention inválido "{0}" na configuração; usando 15.'
+    'Config.InvalidPowerShellFmt'    = 'Valor powershell inválido "{0}" na configuração; usando "5.1".'
 
     # Reports
     'Report.WrittenFmt'       = 'Relatório gravado: {0}'
     'Report.BadExtensionFmt'  = 'Extensão de relatório desconhecida "{0}": use .json ou .html.'
+
+    # Shell choice for the shortcut and the scheduled task
+    'Pwsh.NotFound'           = 'PowerShell 7 (pwsh.exe) não encontrado: instale-o ou escolha o PowerShell 5.1.'
 
     # Scheduled task
     'Task.RegisteredFmt'      = 'Tarefa agendada "{0}" registrada para executar às {1}.'

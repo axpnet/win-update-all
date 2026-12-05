@@ -47,6 +47,10 @@ function Set-WinUpdateAllConfig {
         Check the PowerShell Gallery once a day for a newer WinUpdateAll
         and print a notice. Never updates the module by itself.
 
+    .PARAMETER PowerShell
+        Shell for the desktop shortcut and the scheduled task: '5.1'
+        (default) or '7' (pwsh.exe); empty string clears it back to '5.1'.
+
     .PARAMETER Clear
         Deletes config.json; all settings go back to defaults.
 
@@ -76,6 +80,9 @@ function Set-WinUpdateAllConfig {
         [AllowEmptyString()]
         [string]$WingetBackend,
         [bool]$CheckForUpdate,
+        [ValidateSet('5.1', '7')]
+        [AllowEmptyString()]
+        [string]$PowerShell,
         [switch]$Clear
     )
     $path = Get-WinUpdateAllConfigPath
@@ -103,6 +110,7 @@ function Set-WinUpdateAllConfig {
         language              = $null
         wingetBackend         = 'auto'
         checkForUpdate        = $true
+        powershell            = '5.1'
     }
     if ($current) {
         foreach ($k in $cfg.Keys) { $cfg[$k] = $current[$k] }
@@ -127,6 +135,9 @@ function Set-WinUpdateAllConfig {
     }
     if ($bound.ContainsKey('CheckForUpdate')) {
         $cfg['checkForUpdate'] = [bool]$CheckForUpdate
+    }
+    if ($bound.ContainsKey('PowerShell')) {
+        $cfg['powershell'] = $(if ($PowerShell) { $PowerShell } else { $null })
     }
 
     $json = $cfg | ConvertTo-Json -Depth 4

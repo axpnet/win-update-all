@@ -43,6 +43,7 @@ function Get-WinUpdateAllConfig {
             language              = $null
             wingetBackend         = 'auto'
             checkForUpdate        = $true
+            powershell            = '5.1'
         }
     }
     return [pscustomobject]@{
@@ -58,5 +59,6 @@ function Get-WinUpdateAllConfig {
         Language               = $cfg['language']
         WingetBackend          = $cfg['wingetBackend']
         CheckForUpdate         = [bool]$cfg['checkForUpdate']
+        PowerShell             = $cfg['powershell']
     }
 }

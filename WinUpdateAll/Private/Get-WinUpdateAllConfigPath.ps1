@@ -19,5 +19,5 @@ function Get-WinUpdateAllConfigKey {
     param()
     return @('exclude', 'excludeKB', 'skipDrivers', 'includeFeatureUpdates', 'skipStore',
              'skipDefender', 'logRetention', 'language', 'wingetBackend',
-             'checkForUpdate')
+             'checkForUpdate', 'powershell')
 }

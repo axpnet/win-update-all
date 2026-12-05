@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ModuleVersion` and `LatestModuleVersion`, both also in the JSON and
   HTML reports and in `Get-WinUpdateAllStatus` (new `-SkipUpdateCheck`
   switch there too).
+- `New-WinUpdateAllShortcut -PowerShell '5.1'|'7'` and the same parameter
+  on `Register-WinUpdateAllTask` choose the shell: `5.1` keeps the
+  Windows PowerShell default, `7` resolves `pwsh.exe` on PATH or at the
+  standard install path and refuses with a localized error when it is
+  missing, creating nothing. The `powershell` config key (`'5.1'` or
+  `'7'`, default `'5.1'`) is the fallback; the parameter wins.
 
 ### Fixed
 
