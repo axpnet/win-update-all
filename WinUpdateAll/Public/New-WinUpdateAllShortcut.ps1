@@ -52,6 +52,8 @@ function New-WinUpdateAllShortcut {
     $lnk.Arguments        = $arguments
     $lnk.WorkingDirectory = $script:ModuleRoot
     $lnk.Description      = 'WinUpdateAll - full Windows update'
+    $icon = Join-Path $script:ModuleRoot 'WinUpdateAll.ico'
+    if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = "$icon,0" }
     $lnk.Save()
 
     # The "run as administrator" flag is SLDF_RUNAS_USER (0x20) inside the

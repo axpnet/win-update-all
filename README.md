@@ -1,8 +1,14 @@
-# WinUpdateAll
+<p align="center">
+  <img src="assets/logo.svg" alt="" width="112" height="112">
+</p>
 
-[![CI](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml/badge.svg)](https://github.com/axpnet/win-update-all/actions/workflows/ci.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![PowerShell 5.1 | 7](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE.svg?logo=powershell&logoColor=white)](#requirements)
+<h1 align="center">WinUpdateAll</h1>
+
+<p align="center">
+  <a href="https://github.com/axpnet/win-update-all/actions/workflows/ci.yml"><img src="https://github.com/axpnet/win-update-all/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg" alt="License: GPL-3.0-or-later"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE.svg?logo=powershell&logoColor=white" alt="PowerShell 5.1 | 7"></a>
+</p>
 
 WinUpdateAll is a PowerShell module that updates everything Windows offers in
 one run:

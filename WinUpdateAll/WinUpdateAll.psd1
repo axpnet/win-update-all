@@ -27,6 +27,7 @@
                              'updates', 'sysadmin', 'powershell')
             LicenseUri   = 'https://github.com/axpnet/win-update-all/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/axpnet/win-update-all'
+            IconUri      = 'https://raw.githubusercontent.com/axpnet/win-update-all/main/assets/logo-256.png'
             ReleaseNotes = 'https://github.com/axpnet/win-update-all/blob/main/CHANGELOG.md'
         }
     }
