@@ -77,9 +77,13 @@ function Invoke-WuPhase {
         }
     }
 
+    # Start-Job serializes a scriptblock argument to its source text: pass
+    # the text and rebuild the scriptblock inside the job, or the job tries
+    # to run the whole source as a command name.
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
-                             -ArgumentList @($catUpgrade, $mapUpdate) -Work {
-        param($catUpgrade, $mapUpdate)
+                             -ArgumentList @($catUpgrade, $mapUpdate.ToString()) -Work {
+        param($catUpgrade, $mapSource)
+        $mapUpdate = [scriptblock]::Create($mapSource)
         $s = New-Object -ComObject Microsoft.Update.Session
         $s.ClientApplicationID = 'WinUpdateAll'
         $r = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
