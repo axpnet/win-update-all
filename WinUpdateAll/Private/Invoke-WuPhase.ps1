@@ -75,6 +75,12 @@ function Invoke-WuPhase {
                 $kb = 'KB' + $digits
             }
         }
+        # MaxDownloadSize is the full package; MinDownloadSize is what the
+        # download actually fetches (a few MB for intelligence updates).
+        $sizeBytes = [double]$u.MaxDownloadSize
+        $minBytes  = 0.0
+        try { $minBytes = [double]$u.MinDownloadSize } catch { $minBytes = 0.0 }
+        if ($minBytes -gt 0) { $sizeBytes = $minBytes }
         [pscustomobject]@{
             Title      = [string]$u.Title
             UpdateID   = [string]$u.Identity.UpdateID
@@ -82,7 +88,7 @@ function Invoke-WuPhase {
             IsUpgrade  = $up
             Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
             KB         = $kb
-            SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
+            SizeMB     = [math]::Round($sizeBytes / 1MB, 1)
             Downloaded = [bool]$u.IsDownloaded
         }
     }

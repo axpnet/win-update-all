@@ -245,28 +245,31 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                     param([string]$ComObject)
                     $null = $ComObject
                     $mk = {
-                        param($title, $id)
+                        param($title, $id, $minSize, $maxSize)
                         [pscustomobject]@{
                             Title           = $title
                             Identity        = [pscustomobject]@{ UpdateID = $id }
                             Type            = 1
                             Categories      = [pscustomobject]@{ Count = 0 }
                             KBArticleIDs    = ''
-                            MaxDownloadSize = 10MB
+                            MaxDownloadSize = $maxSize
+                            MinDownloadSize = $minSize
                             IsDownloaded    = $false
                         }
                     }
                     $updList = @(
-                        # KB only at the end of a localized (Italian) title
-                        (& $mk "Aggiornamento dell'intelligence sulla sicurezza per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0) - Canale corrente (Generico)" 'id-it'),
+                        # KB only at the end of a localized (Italian) title;
+                        # MinDownloadSize is the real download, MaxDownloadSize
+                        # the full 1478.4 MB package
+                        (& $mk "Aggiornamento dell'intelligence sulla sicurezza per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0) - Canale corrente (Generico)" 'id-it' 4MB 1478.4MB),
                         # KB glued to the letters, English title
-                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.621.0)' 'id-en'),
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.621.0)' 'id-en' 0 200MB),
                         # KB separated from the letters by a space
-                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB 3355443 (Version 1.463.621.0)' 'id-en2'),
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB 3355443 (Version 1.463.621.0)' 'id-en2' 0 10MB),
                         # no KB anywhere
-                        (& $mk 'Aggiornamento cumulativo per Windows' 'id-none'),
+                        (& $mk 'Aggiornamento cumulativo per Windows' 'id-none' 0 10MB),
                         # a version number and a size, but no KB
-                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver')
+                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver' 0 10MB)
                     )
                     $updates = [pscustomobject]@{ Count = $updList.Count; List = $updList }
                     $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $this.List[$i] }
@@ -297,6 +300,10 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             $out[3].UpdateID | Should -Be 'id-none'
             $out[4].KB | Should -Be ''
             $out[4].UpdateID | Should -Be 'id-ver'
+            # MinDownloadSize wins when reported; MaxDownloadSize otherwise
+            $out[0].SizeMB | Should -Be 4
+            $out[1].SizeMB | Should -Be 200
+            $out[2].SizeMB | Should -Be 10
         }
     }
 
