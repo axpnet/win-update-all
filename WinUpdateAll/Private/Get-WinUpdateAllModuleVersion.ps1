@@ -6,8 +6,10 @@ function Get-WinUpdateAllModuleVersion {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    $m = Get-Module -Name 'WinUpdateAll' -ErrorAction SilentlyContinue
-    if ($m -and $m.Version) { return $m.Version.ToString() }
+    # The module this function belongs to, not Get-Module by name: with two
+    # versions loaded in one session that returns both.
+    $m = $ExecutionContext.SessionState.Module
+    if ($m -and $m.Version -and $m.Version -ne [version]'0.0') { return $m.Version.ToString() }
     try {
         $mf = Test-ModuleManifest -Path (Join-Path $script:ModuleRoot 'WinUpdateAll.psd1') `
                                    -ErrorAction Stop

@@ -159,7 +159,7 @@ Describe 'Invoke-WinUpdateAll module update notice' {
         InModuleScope WinUpdateAll {
             Mock Test-WinUpdateAllGalleryInstall { $true }
             $r = Invoke-WinUpdateAll -WhatIf -Auto
-            $r.ModuleVersion | Should -Be '0.2.1'
+            $r.ModuleVersion | Should -Be $ExecutionContext.SessionState.Module.Version.ToString()
             $r.LatestModuleVersion | Should -Be '99.9.9'
             $text = ($script:HostLines -join "`n")
             $text | Should -Match 'WinUpdateAll 99\.9\.9 is available: Update-Module WinUpdateAll'
@@ -179,9 +179,18 @@ Describe 'Invoke-WinUpdateAll module update notice' {
     It 'stays silent when the running version is not older' {
         InModuleScope WinUpdateAll {
             Mock Test-WinUpdateAllGalleryInstall { $true }
-            Mock Get-WinUpdateAllLatestVersion { '0.2.1' }
+            Mock Get-WinUpdateAllLatestVersion { Get-WinUpdateAllModuleVersion }
             $null = Invoke-WinUpdateAll -WhatIf -Auto
             ($script:HostLines -join "`n") | Should -Not -Match 'is available'
+        }
+    }
+
+    It 'creates its own log folder also under -WhatIf' {
+        InModuleScope WinUpdateAll {
+            $env:LOCALAPPDATA = Join-Path $TestDrive ('la-whatif-' + [guid]::NewGuid().ToString('N'))
+            $r = Invoke-WinUpdateAll -WhatIf -Auto -SkipUpdateCheck
+            Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'WinUpdateAll') | Should -BeTrue
+            $r.LogPath | Should -BeLike (Join-Path $env:LOCALAPPDATA 'WinUpdateAll\*')
         }
     }
 
@@ -243,7 +252,7 @@ Describe 'Get-WinUpdateAllStatus module versions' {
             Mock Read-WinUpdateAllConfig { $null }
             Mock Get-WinUpdateAllLatestVersion { '99.9.9' }
             $s = Get-WinUpdateAllStatus
-            $s.ModuleVersion | Should -Be '0.2.1'
+            $s.ModuleVersion | Should -Be $ExecutionContext.SessionState.Module.Version.ToString()
             $s.LatestModuleVersion | Should -Be '99.9.9'
         }
     }
@@ -264,6 +273,23 @@ Describe 'Get-WinUpdateAllStatus module versions' {
             $s = Get-WinUpdateAllStatus -SkipUpdateCheck
             $s.LatestModuleVersion | Should -BeNullOrEmpty
             Should -Invoke Get-WinUpdateAllLatestVersion -Times 0 -Exactly
+        }
+    }
+}
+
+Describe 'Get-WinUpdateAllModuleVersion' {
+
+    It 'reports the running module even when two versions are loaded' {
+        $expected = (Import-PowerShellDataFile (Join-Path $PSScriptRoot '..\WinUpdateAll\WinUpdateAll.psd1')).ModuleVersion
+        InModuleScope WinUpdateAll -Parameters @{ Expected = $expected } {
+            param($Expected)
+            # Get-Module by name returns every loaded version: the running
+            # one must come from the module that owns the function.
+            Mock Get-Module {
+                [pscustomobject]@{ Name = 'WinUpdateAll'; Version = [version]'0.2.0' }
+                [pscustomobject]@{ Name = 'WinUpdateAll'; Version = [version]'9.9.9' }
+            }
+            Get-WinUpdateAllModuleVersion | Should -Be $Expected
         }
     }
 }
