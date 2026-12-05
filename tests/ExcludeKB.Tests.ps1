@@ -170,7 +170,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                 $null = $Label, $Work, $LimitMinutes, $HeartbeatSeconds
                 if ($Label -eq 'Windows Update search') {
                     # the job receives the mapper as source text
-                    $script:WuMapUpdate = [scriptblock]::Create([string]$ArgumentList[1])
+                    $script:WuMapUpdate = [scriptblock]::Create([string]$ArgumentList[2])
                 }
                 return [pscustomobject]@{
                     Output = @(); Status = @(); TimedOut = $false
@@ -245,18 +245,26 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                     param([string]$ComObject)
                     $null = $ComObject
                     $mk = {
-                        param($title, $id, $minSize, $maxSize)
+                        param($title, $id, $minSize, $maxSize, $cats = @())
+                        $catList = @($cats | ForEach-Object {
+                            [pscustomobject]@{ CategoryID = $_ } })
+                        $catsObj = [pscustomobject]@{ Count = $catList.Count; List = $catList }
+                        $catsObj | Add-Member -MemberType ScriptMethod -Name Item `
+                            -Value { param($i) $this.List[$i] }
                         [pscustomobject]@{
                             Title           = $title
                             Identity        = [pscustomobject]@{ UpdateID = $id }
                             Type            = 1
-                            Categories      = [pscustomobject]@{ Count = 0 }
+                            Categories      = $catsObj
                             KBArticleIDs    = ''
                             MaxDownloadSize = $maxSize
                             MinDownloadSize = $minSize
                             IsDownloaded    = $false
                         }
                     }
+                    # "Definition Updates" classification: Windows reports
+                    # MinDownloadSize = 0 for it, so no size can be shown
+                    $defCat = 'e0789628-ce08-4437-be74-2495b842f43b'
                     $updList = @(
                         # KB only at the end of a localized (Italian) title;
                         # MinDownloadSize is the real download, MaxDownloadSize
@@ -269,7 +277,9 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                         # no KB anywhere
                         (& $mk 'Aggiornamento cumulativo per Windows' 'id-none' 0 10MB),
                         # a version number and a size, but no KB
-                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver' 0 10MB)
+                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver' 0 10MB),
+                        # a definition update: Min 0 must hide the 1.5 GB Max
+                        (& $mk 'Security intelligence update for Microsoft Defender Antivirus' 'id-def' 0 1.5GB $defCat)
                     )
                     $updates = [pscustomobject]@{ Count = $updList.Count; List = $updList }
                     $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $this.List[$i] }
@@ -289,7 +299,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             finally {
                 Remove-Job -Job $job -Force
             }
-            $out.Count | Should -Be 5
+            $out.Count | Should -Be 6
             $out[0].KB | Should -Be 'KB2267602'
             $out[0].UpdateID | Should -Be 'id-it'
             $out[1].KB | Should -Be 'KB2267602'
@@ -300,10 +310,13 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             $out[3].UpdateID | Should -Be 'id-none'
             $out[4].KB | Should -Be ''
             $out[4].UpdateID | Should -Be 'id-ver'
-            # MinDownloadSize wins when reported; MaxDownloadSize otherwise
+            $out[5].UpdateID | Should -Be 'id-def'
+            # MinDownloadSize wins when reported; MaxDownloadSize otherwise,
+            # except Definition Updates with Min 0 which report no size
             $out[0].SizeMB | Should -Be 4
             $out[1].SizeMB | Should -Be 200
             $out[2].SizeMB | Should -Be 10
+            $out[5].SizeMB | Should -Be 0
         }
     }
 

@@ -12,7 +12,8 @@ function Invoke-WuPhase {
         [string[]]$ExcludeKB = @(),
         [bool]$PendingReboot = $false
     )
-    $catUpgrade = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
+    $catUpgrade    = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
+    $catDefinition = 'e0789628-ce08-4437-be74-2495b842f43b'   # "Definition Updates" category
     $entries    = New-Object System.Collections.ArrayList
 
     # Normalized here too: the phase is also reachable through tests and
@@ -49,10 +50,13 @@ function Invoke-WuPhase {
     # title carries no "KBnnnn" would otherwise be impossible to exclude.
     # The title regex stays as fallback for updates without metadata.
     $mapUpdate = {
-        param($u, $catUpgrade)
+        param($u, $catUpgrade, $catDefinition)
         $up = $false
+        $isDefinition = $false
         for ($c = 0; $c -lt $u.Categories.Count; $c++) {
-            if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
+            $catId = $u.Categories.Item($c).CategoryID
+            if ($catId -eq $catUpgrade)    { $up = $true }
+            if ($catId -eq $catDefinition) { $isDefinition = $true }
         }
         $kb = ''
         $kbIds = $null
@@ -77,10 +81,13 @@ function Invoke-WuPhase {
         }
         # MaxDownloadSize is the full package; MinDownloadSize is what the
         # download actually fetches (a few MB for intelligence updates).
+        # Windows reports MinDownloadSize = 0 for Definition Updates, where
+        # Max is the whole signature package: show no size instead.
         $sizeBytes = [double]$u.MaxDownloadSize
         $minBytes  = 0.0
         try { $minBytes = [double]$u.MinDownloadSize } catch { $minBytes = 0.0 }
         if ($minBytes -gt 0) { $sizeBytes = $minBytes }
+        elseif ($isDefinition) { $sizeBytes = 0.0 }
         [pscustomobject]@{
             Title      = [string]$u.Title
             UpdateID   = [string]$u.Identity.UpdateID
@@ -97,14 +104,14 @@ function Invoke-WuPhase {
     # the text and rebuild the scriptblock inside the job, or the job tries
     # to run the whole source as a command name.
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
-                             -ArgumentList @($catUpgrade, $mapUpdate.ToString()) -Work {
-        param($catUpgrade, $mapSource)
+                             -ArgumentList @($catUpgrade, $catDefinition, $mapUpdate.ToString()) -Work {
+        param($catUpgrade, $catDefinition, $mapSource)
         $mapUpdate = [scriptblock]::Create($mapSource)
         $s = New-Object -ComObject Microsoft.Update.Session
         $s.ClientApplicationID = 'WinUpdateAll'
         $r = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
         for ($i = 0; $i -lt $r.Updates.Count; $i++) {
-            & $mapUpdate $r.Updates.Item($i) $catUpgrade
+            & $mapUpdate $r.Updates.Item($i) $catUpgrade $catDefinition
         }
     }
 
