@@ -19,6 +19,7 @@ $script:LogFile      = $null
 $script:Quiet        = $false
 $script:QuietBuffer  = New-Object System.Collections.ArrayList
 $script:SelfTestResults = @()
+$script:RunInProgress   = $false
 
 # Localized strings. en-US is the base culture; it-IT carries the original
 # wording. The .Strings.psd1 files are UTF-8 with BOM so Windows PowerShell
@@ -59,5 +60,6 @@ Export-ModuleMember -Function @(
     'Register-WinUpdateAllTask',
     'Unregister-WinUpdateAllTask',
     'New-WinUpdateAllShortcut',
-    'Get-WinUpdateAllHistory'
+    'Get-WinUpdateAllHistory',
+    'Reset-WinUpdateAllUpdateCache'
 )
