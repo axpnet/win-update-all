@@ -121,6 +121,7 @@ change without changing anything.
 | [`Register-WinUpdateAllTask`, `Unregister-WinUpdateAllTask`](#scheduled-task) | Scheduled runs |
 | [`New-WinUpdateAllShortcut`](#desktop-shortcut) | Desktop shortcut |
 | [`Get-WinUpdateAllHistory`](#history) | Past runs |
+| [`Reset-WinUpdateAllUpdateCache`](#reset-winupdateallupdatecache) | Repairs a stuck Windows Update cache |
 
 Every command except `Unregister-WinUpdateAllTask` and
 `New-WinUpdateAllShortcut` accepts `-Language <culture>` to override the
@@ -143,6 +144,7 @@ Defender.
 | `-IgnorePendingReboot` | Runs Windows Update even when a blocking pending reboot was found. |
 | `-SkipWinget`, `-SkipStore`, `-SkipWindowsUpdate`, `-SkipDefender` | Skips one phase. |
 | `-Exclude <id[]>` | winget package ids to leave alone (exact ids, as shown by `winget list`). |
+| `-ExcludeKB <kb[]>` | Windows Update KB numbers to leave alone (`KB5034441`, `kb5034441` or `5034441`). The exclusion only affects WinUpdateAll runs; Windows Update state is not touched. |
 | `-WingetBackend auto\|client\|text` | How upgradable packages are found: `client` uses `Microsoft.WinGet.Client`, `text` parses `winget.exe` output, `auto` (default) uses the module when installed. If the chosen backend fails, the other one is used and the result says which ran. |
 | `-ReportPath <file>` | Writes a `.json` or `.html` report at the end. Other extensions are refused. |
 | `-Quiet` | Keeps only prompts and the summary on the console; details go to the log. |
@@ -212,6 +214,7 @@ Set-WinUpdateAllConfig -Clear                           # back to defaults
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `exclude` | string array | `[]` | winget package ids to leave alone |
+| `excludeKB` | string array | `[]` | Windows Update KB numbers to leave alone |
 | `skipDrivers` | boolean | `false` | Leave Windows Update drivers out |
 | `includeFeatureUpdates` | boolean | `false` | Install Windows version upgrades |
 | `skipStore` | boolean | `false` | Skip the Microsoft Store phase |
@@ -225,6 +228,7 @@ Example file:
 ```json
 {
   "exclude": ["Git.Git", "7zip.7zip"],
+  "excludeKB": ["KB5034441"],
   "skipDrivers": true,
   "logRetention": 30,
   "language": "en-US",
@@ -292,6 +296,28 @@ are listed as `(log only)`.
 ```powershell
 Get-WinUpdateAllHistory              # last 10
 Get-WinUpdateAllHistory -Last 30 -Path 'D:\reports'
+```
+
+### Reset-WinUpdateAllUpdateCache
+
+The classic repair for a stuck Windows Update: downloads that never finish
+or 0x80070002 / 0x8024xxxx loops. It records the state of `wuauserv`, `bits`,
+`cryptsvc` and `msiserver`, stops the ones that are running, renames (never
+deletes) `%WINDIR%\SoftwareDistribution` and `%WINDIR%\System32\catroot2` to
+`<name>.bak-yyyyMMdd-HHmmss` and starts again only the services that were
+running before. The old folders are kept on purpose: delete the `.bak-*`
+folders by hand once updates work again.
+
+The command needs an elevated session, refuses to run while a Windows
+Update install or a WinUpdateAll run is in progress, and asks for
+confirmation (`-Confirm:$false` skips the prompt). Every step honors
+`-WhatIf`. It returns a `WinUpdateAll.CacheResetResult` object with the
+per-service before/after state, the renamed folders and a `Status` of
+`done`, `what-if`, `refused` or `failed`.
+
+```powershell
+Reset-WinUpdateAllUpdateCache -WhatIf
+Reset-WinUpdateAllUpdateCache -Confirm:$false
 ```
 
 ## Running from a script or Task Scheduler

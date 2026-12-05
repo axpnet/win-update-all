@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Invoke-WinUpdateAll -ExcludeKB <kb...>` and the `excludeKB` config key
+  skip Windows Update entries by KB number (`KB5034441`, `kb5034441` or
+  `5034441`). An excluded update is never selected in any mode, appears in
+  the run result with `Result = 'excluded'` and gets one localized console
+  line. The exclusion only affects WinUpdateAll runs: Windows Update state
+  is not touched.
+- `Reset-WinUpdateAllUpdateCache` repairs a stuck Windows Update: it stops
+  `wuauserv`, `bits`, `cryptsvc` and `msiserver`, renames (never deletes)
+  `SoftwareDistribution` and `catroot2` to `.bak-yyyyMMdd-HHmmss` and
+  starts again only the services that were running before. Requires
+  elevation, refuses while an install or a WinUpdateAll run is in progress,
+  and honors `-WhatIf` and `-Confirm`. Returns a
+  `WinUpdateAll.CacheResetResult` object.
+
 ## [0.1.1] - 2026-12-05
 
 First release published on the PowerShell Gallery.
