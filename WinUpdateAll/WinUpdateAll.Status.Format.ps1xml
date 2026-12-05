@@ -24,7 +24,11 @@
               </ListItem>
               <ListItem>
                 <Label>WindowsUpdateService</Label>
-                <ScriptBlock>$_.WindowsUpdateService</ScriptBlock>
+                <ScriptBlock>$s = [string]$_.WindowsUpdateService; $st = [string]$_.WindowsUpdateServiceStartType; if ($s -eq 'Stopped' -and $st -eq 'Disabled') { 'Stopped (DISABLED: Windows Update cannot run)' } elseif ($s -eq 'Stopped' -and $st -eq 'Manual') { 'Stopped (starts on demand)' } else { $s }</ScriptBlock>
+              </ListItem>
+              <ListItem>
+                <Label>WindowsUpdateServiceStartType</Label>
+                <ScriptBlock>$_.WindowsUpdateServiceStartType</ScriptBlock>
               </ListItem>
               <ListItem>
                 <Label>LastSuccessfulWuInstall</Label>
