@@ -244,7 +244,9 @@ function Invoke-WinUpdateAll {
     # ------------------------------------------------------------------- log ---
     $script:LogDir = Join-Path $env:LOCALAPPDATA 'WinUpdateAll'
     if (-not (Test-Path -LiteralPath $script:LogDir)) {
-        $null = New-Item -ItemType Directory -Path $script:LogDir -Force
+        # The log folder is WinUpdateAll's own state, not a change -WhatIf
+        # previews: create it anyway, or a first -WhatIf run has no log.
+        $null = New-Item -ItemType Directory -Path $script:LogDir -Force -WhatIf:$false
     }
     $script:LogFile = Join-Path $script:LogDir ('WinUpdateAll_{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     try { $null = Start-Transcript -Path $script:LogFile -Force }

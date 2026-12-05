@@ -81,7 +81,7 @@ function Get-WinUpdateAllLatestVersion {
     try {
         $dir = Split-Path -Parent $cachePath
         if (-not (Test-Path -LiteralPath $dir)) {
-            $null = New-Item -ItemType Directory -Path $dir -Force
+            $null = New-Item -ItemType Directory -Path $dir -Force -WhatIf:$false
         }
         $payload = [ordered]@{ version = $version; checkedUtc = $nowUtc.ToString('o') }
         [IO.File]::WriteAllText($cachePath, ($payload | ConvertTo-Json -Compress),
