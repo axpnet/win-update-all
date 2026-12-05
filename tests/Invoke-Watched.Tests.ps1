@@ -76,6 +76,80 @@ Describe 'Invoke-Watched' {
         }
     }
 
+    It 'relays job Write-Progress records and completes the bars' {
+        InModuleScope WinUpdateAll {
+            $script:ProgressUi = $true
+            $script:Quiet      = $false
+            $calls = New-Object System.Collections.ArrayList
+            Mock Write-Progress {
+                param($Activity, $Status, $PercentComplete, $CurrentOperation,
+                      $Id, $ParentId, $Completed)
+                [void]$calls.Add([pscustomobject]@{
+                    Activity = $Activity; Status = $Status
+                    PercentComplete = $PercentComplete
+                    CurrentOperation = $CurrentOperation
+                    Id = $Id; ParentId = $ParentId; Completed = [bool]$Completed })
+            }
+            try {
+                $r = Invoke-Watched -Label 'progress job' -ProgressId 10 `
+                                   -ProgressParentId 3 -Work {
+                    Write-Progress -Activity 'inner' -Status 'half way' `
+                        -PercentComplete 42 -CurrentOperation 'op' -Id 1
+                    Start-Sleep -Milliseconds 300
+                    Write-Progress -Activity 'inner' -PercentComplete 100 -Id 1
+                    'done'
+                }
+                $r.Error | Should -BeNullOrEmpty
+                # Windows PowerShell 5.1 can add its own "preparing modules"
+                # progress record to the job before ours; look at ours only.
+                $live = @($calls | Where-Object { -not $_.Completed -and $_.Activity -eq 'inner' })
+                $live.Count | Should -BeGreaterThan 0
+                $live[0].Activity         | Should -Be 'inner'
+                $live[0].Status           | Should -Be 'half way'
+                $live[0].PercentComplete  | Should -Be 42
+                $live[0].CurrentOperation | Should -Be 'op'
+                $live[0].Id               | Should -Be 10
+                $live[0].ParentId         | Should -Be 3
+                @($calls | Where-Object { $_.Completed -and $_.Id -eq 10 }).Count |
+                    Should -Be 1
+            }
+            finally {
+                $script:ProgressUi = $null
+            }
+        }
+    }
+
+    It 'draws no bars when progress UI is off or the run is quiet' {
+        InModuleScope WinUpdateAll {
+            $calls = New-Object System.Collections.ArrayList
+            Mock Write-Progress {
+                param($Activity, $Status, $PercentComplete, $CurrentOperation,
+                      $Id, $ParentId, $Completed)
+                $null = $Activity, $Status, $PercentComplete, $CurrentOperation,
+                        $Id, $ParentId, $Completed
+                [void]$calls.Add($true)
+            }
+            try {
+                $script:ProgressUi = $false
+                $null = Invoke-Watched -Label 'off job' -ProgressId 10 -Work {
+                    Write-Progress -Activity 'inner' -PercentComplete 10 -Id 1
+                    'x'
+                }
+                $script:ProgressUi = $true
+                $script:Quiet      = $true
+                $null = Invoke-Watched -Label 'quiet job' -ProgressId 10 -Work {
+                    Write-Progress -Activity 'inner' -PercentComplete 10 -Id 1
+                    'x'
+                }
+                $calls.Count | Should -Be 0
+            }
+            finally {
+                $script:ProgressUi = $null
+                $script:Quiet      = $false
+            }
+        }
+    }
+
     It 'keeps accented characters in job output' {
         InModuleScope WinUpdateAll {
             # winget writes UTF-8; a job that starts in OEM decodes it badly.

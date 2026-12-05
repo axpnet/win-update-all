@@ -17,7 +17,13 @@ function Invoke-Watched {
         [Parameter(Mandatory = $true)][scriptblock]$Work,
         [object[]]$ArgumentList = @(),
         [double]$LimitMinutes = 0,  # fractional, so -SelfTest can exercise the timeout in seconds
-        [double]$HeartbeatSeconds = 15
+        [double]$HeartbeatSeconds = 15,
+        # Progress relay: when -ProgressId is positive, Write-Progress records
+        # the job emits are re-drawn in the parent. The job must use activity
+        # ids starting at 1; each maps to ProgressId + id - 1 under
+        # ProgressParentId (0 = top level). 0 disables the relay.
+        [int]$ProgressId = 0,
+        [int]$ProgressParentId = 0
     )
     $results  = New-Object System.Collections.ArrayList
     $status   = New-Object System.Collections.ArrayList
@@ -38,6 +44,8 @@ function Invoke-Watched {
     }
     $sw   = [Diagnostics.Stopwatch]::StartNew()
     $next = $HeartbeatSeconds
+    $progressSeen = 0
+    $progressIds  = @{}
     while ($true) {
         foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
             if (($item -is [string]) -and $item.StartsWith('::')) {
@@ -47,6 +55,27 @@ function Invoke-Watched {
             }
             elseif ($null -ne $item) {
                 [void]$results.Add($item)
+            }
+        }
+        if ($ProgressId -gt 0 -and $job.ChildJobs.Count) {
+            # Progress records live next to the output stream, not in it:
+            # Receive-Job never returns them. They accumulate in
+            # ChildJobs[0].Progress, so only the tail since the last poll is
+            # new. The record fields are relayed unchanged; only the bar id
+            # is remapped into the parent's id space.
+            $records = $job.ChildJobs[0].Progress
+            if ($null -ne $records) {
+                for ($i = $progressSeen; $i -lt $records.Count; $i++) {
+                    $rec  = $records[$i]
+                    $rid  = $ProgressId + [int]$rec.ActivityId - 1
+                    $progressIds[$rid] = [string]$rec.Activity
+                    Write-ProgressBar -Activity ([string]$rec.Activity) `
+                        -Status ([string]$rec.StatusDescription) `
+                        -PercentComplete $rec.PercentComplete `
+                        -CurrentOperation ([string]$rec.CurrentOperation) `
+                        -Id $rid -ParentId $ProgressParentId
+                }
+                $progressSeen = $records.Count
             }
         }
         if ($job.State -ne 'Running') { break }
@@ -82,6 +111,28 @@ function Invoke-Watched {
             if ($reason) { $errs = @($reason) }
         }
         if ($errs.Count) { $failure = (($errs | ForEach-Object { $_.ToString() }) -join ' / ') }
+    }
+    # Drain any progress records emitted between the last poll and the end
+    # of the job, then complete every bar this job opened: done, timed out
+    # or failed alike.
+    if ($ProgressId -gt 0 -and $job.ChildJobs.Count) {
+        $records = $job.ChildJobs[0].Progress
+        if ($null -ne $records) {
+            for ($i = $progressSeen; $i -lt $records.Count; $i++) {
+                $rec  = $records[$i]
+                $rid  = $ProgressId + [int]$rec.ActivityId - 1
+                $progressIds[$rid] = [string]$rec.Activity
+                Write-ProgressBar -Activity ([string]$rec.Activity) `
+                    -Status ([string]$rec.StatusDescription) `
+                    -PercentComplete $rec.PercentComplete `
+                    -CurrentOperation ([string]$rec.CurrentOperation) `
+                    -Id $rid -ParentId $ProgressParentId
+            }
+        }
+    }
+    foreach ($rid in @($progressIds.Keys)) {
+        Write-ProgressBar -Activity $progressIds[$rid] -Id ([int]$rid) `
+            -ParentId $ProgressParentId -Completed
     }
     Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
     return [pscustomobject]@{
