@@ -6,7 +6,7 @@ function Get-WinUpdateAllStatus {
     .DESCRIPTION
         Collects, without installing or changing anything: pending-reboot
         state (blocking and advisory, with reasons), the Windows Update
-        service state, the last successful Windows Update install date,
+        service state and start type, the last successful Windows Update install date,
         the Defender signature version and its age, the winget version,
         free space on the system drive and whether a Windows Update
         install is already running.
@@ -33,10 +33,25 @@ function Get-WinUpdateAllStatus {
 
     $reboot = Get-PendingRebootState
 
+    # ToString keeps Format-List * readable: without it the nested object
+    # prints as @{Required=...; Blocking=System.Object[]; ...}.
+    $pendingReboot = [pscustomobject]@{
+        Required = (@($reboot.Blocking).Count -gt 0)
+        Blocking = @($reboot.Blocking)
+        Advisory = @($reboot.Advisory)
+    }
+    $pendingReboot | Add-Member -MemberType ScriptMethod -Name ToString -Force -Value {
+        'Required=' + $this.Required +
+        '; Blocking=' + (@($this.Blocking) -join ', ') +
+        '; Advisory=' + (@($this.Advisory) -join ', ')
+    }
+
     $wuService = 'unknown'
+    $wuServiceStartType = 'unknown'
     try {
         $svc = Get-Service -Name 'wuauserv' -ErrorAction Stop
         $wuService = [string]$svc.Status
+        if ($svc.StartType) { $wuServiceStartType = [string]$svc.StartType }
     }
     catch { }
 
@@ -118,12 +133,9 @@ function Get-WinUpdateAllStatus {
         Type                     = 'WinUpdateAll.Status'
         CheckedAt                = Get-Date
         Machine                  = $env:COMPUTERNAME
-        PendingReboot            = [pscustomobject]@{
-            Required = (@($reboot.Blocking).Count -gt 0)
-            Blocking = @($reboot.Blocking)
-            Advisory = @($reboot.Advisory)
-        }
+        PendingReboot            = $pendingReboot
         WindowsUpdateService     = $wuService
+        WindowsUpdateServiceStartType = $wuServiceStartType
         LastSuccessfulWuInstall  = $lastWu
         Defender                 = $defender
         WingetVersion            = $wingetVersion

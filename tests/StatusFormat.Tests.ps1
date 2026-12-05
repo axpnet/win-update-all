@@ -42,3 +42,61 @@ Describe 'Get-WinUpdateAllStatus console format' {
         $text | Should -Match 'Windows Update'
     }
 }
+
+Describe 'Get-WinUpdateAllStatus Windows Update service' {
+
+    It 'exposes the start type and explains a stopped on-demand service' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Service {
+                [pscustomobject]@{ Name = 'wuauserv'; Status = 'Stopped'; StartType = 'Manual' }
+            }
+            $s = Get-WinUpdateAllStatus
+            $s.WindowsUpdateService | Should -Be 'Stopped'
+            $s.WindowsUpdateServiceStartType | Should -Be 'Manual'
+            ($s | Out-String) | Should -Match 'starts on demand'
+        }
+    }
+
+    It 'flags a disabled Windows Update service as a real problem' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Service {
+                [pscustomobject]@{ Name = 'wuauserv'; Status = 'Stopped'; StartType = 'Disabled' }
+            }
+            $s = Get-WinUpdateAllStatus
+            $s.WindowsUpdateService | Should -Be 'Stopped'
+            $s.WindowsUpdateServiceStartType | Should -Be 'Disabled'
+            ($s | Out-String) | Should -Match 'DISABLED'
+        }
+    }
+
+    It 'leaves a running service plain' {
+        InModuleScope WinUpdateAll {
+            Mock Get-Service {
+                [pscustomobject]@{ Name = 'wuauserv'; Status = 'Running'; StartType = 'Automatic' }
+            }
+            $s = Get-WinUpdateAllStatus
+            $s.WindowsUpdateService | Should -Be 'Running'
+            $s.WindowsUpdateServiceStartType | Should -Be 'Automatic'
+            $text = $s | Out-String
+            $text | Should -Match 'Running'
+            $text | Should -Not -Match 'starts on demand'
+            $text | Should -Not -Match 'DISABLED'
+        }
+    }
+
+    It 'renders PendingReboot readably under Format-List *' {
+        InModuleScope WinUpdateAll {
+            Mock Get-PendingRebootState {
+                [pscustomobject]@{
+                    Blocking = @('Windows Update')
+                    Advisory = @('2 pending file renames')
+                }
+            }
+            $s = Get-WinUpdateAllStatus
+            $text = $s | Format-List * | Out-String
+            $text | Should -Not -Match 'System\.Object\[\]'
+            $text | Should -Match 'Windows Update'
+            $text | Should -Match '2 pending file renames'
+        }
+    }
+}

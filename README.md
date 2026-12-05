@@ -68,11 +68,47 @@ Install-Module Microsoft.WinGet.Client -Scope CurrentUser
 
 ## Install
 
-From the PowerShell Gallery (available from the first release):
+From the PowerShell Gallery:
 
 ```powershell
 Install-Module WinUpdateAll -Scope CurrentUser
 ```
+
+PowerShell asks whether to trust the repository 'PSGallery': it is the
+standard prompt for any module from the public Gallery, so answer Yes (or
+Yes to All). Marking PSGallery as trusted
+(`Set-PSRepository PSGallery -InstallationPolicy Trusted`) removes the prompt
+for every module, not only this one, so we do not recommend it.
+
+On a fresh Windows PowerShell 5.1 the first `Install-Module` also asks to
+install the NuGet provider: answer Yes. In a non-interactive session it
+fails instead; install the provider first. PowerShell 7 does not need this
+step:
+
+```powershell
+Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force
+```
+
+First run:
+
+```powershell
+Import-Module WinUpdateAll
+Get-WinUpdateAllStatus               # read-only health check
+Invoke-WinUpdateAll -CheckOnly -Auto # shows what would change, installs nothing
+New-WinUpdateAllShortcut             # optional desktop shortcut
+```
+
+To update:
+
+```powershell
+Update-Module WinUpdateAll
+```
+
+From 0.2.1 the desktop shortcut and the scheduled task follow module
+updates: they import the version-less module folder, so they keep working
+after `Update-Module` removes the old version folder. Shortcuts and tasks
+created by 0.2.0 or earlier point at a version folder and should be created
+again once after updating.
 
 From a GitHub release: download `WinUpdateAll-vX.Y.Z.zip` from the
 [releases page](https://github.com/axpnet/win-update-all/releases), then:
@@ -179,10 +215,12 @@ report.
 ### Get-WinUpdateAllStatus
 
 Read-only health check, no elevation needed. Shows and returns: pending
-reboot (`Required`, `Blocking` and `Advisory` reasons), Windows Update service
-state, last successful Windows Update install, Defender signature version and
-age, winget version, free space on the system drive, and two separate
-signals about servicing:
+reboot (`Required`, `Blocking` and `Advisory` reasons), Windows Update
+service state (`WindowsUpdateService`) and start type
+(`WindowsUpdateServiceStartType`: `Automatic`, `Manual`, `Disabled` or
+`unknown`), last successful Windows Update install, Defender signature
+version and age, winget version, free space on the system drive, and two
+separate signals about servicing:
 
 - `WuInstallRunning`: whether the Windows Update installer reports itself
   busy. `True`, `False`, or empty when Windows does not answer.
@@ -274,14 +312,19 @@ How the task runs:
   skipped
 - the task reads `config.json` like any other run, so `includeFeatureUpdates`
   there also enables feature updates for scheduled runs
-- the task points at the module's current folder: register it again if the
-  module moves
+- the task imports the version-less module folder, so it follows
+  `Update-Module`; tasks created by 0.2.0 or earlier point at a version
+  folder and should be registered again once after updating
 
 ### Desktop shortcut
 
 `New-WinUpdateAllShortcut` creates a shortcut that opens an interactive run
 in Windows PowerShell 5.1 and asks for elevation when launched. It starts
-the run on a clean window (`-ClearScreen`).
+the run on a clean window (`-ClearScreen`). Like the task, it imports the
+version-less module folder so it survives `Update-Module`; the icon is
+copied to `%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll.ico` and the working
+directory is your user profile, not the module folder. Shortcuts created by
+0.2.0 or earlier should be created again once after updating.
 
 ```powershell
 New-WinUpdateAllShortcut                        # WinUpdateAll.lnk on the desktop

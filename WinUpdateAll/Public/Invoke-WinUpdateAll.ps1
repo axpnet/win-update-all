@@ -385,6 +385,20 @@ function Invoke-WinUpdateAll {
     }
     if ($script:PhaseData['Defender']) { $defender = $script:PhaseData['Defender'] }
 
+    # Same ToString as the status PendingReboot: without it Format-List *
+    # prints the nested object as @{...; Blocking=System.Object[]; ...}.
+    # It is a method, not a property, so the JSON report is unchanged.
+    $rebootResult = [pscustomobject]@{
+        Required = [bool]$script:RebootNeeded
+        Blocking = @($rebootEnd.Blocking)
+        Advisory = @($rebootEnd.Advisory)
+    }
+    $rebootResult | Add-Member -MemberType ScriptMethod -Name ToString -Force -Value {
+        'Required=' + $this.Required +
+        '; Blocking=' + (@($this.Blocking) -join ', ') +
+        '; Advisory=' + (@($this.Advisory) -join ', ')
+    }
+
     # Timestamps are stored as ISO 8601 strings: Windows PowerShell 5.1
     # ConvertTo-Json writes [datetime] in a different shape than PowerShell 7,
     # and Get-WinUpdateAllHistory must read reports written by both.
@@ -399,11 +413,7 @@ function Invoke-WinUpdateAll {
         WingetBackend      = $wingetBackendUsed
         WindowsUpdates     = $wuEntries
         Defender           = $defender
-        Reboot             = [pscustomobject]@{
-            Required = [bool]$script:RebootNeeded
-            Blocking = @($rebootEnd.Blocking)
-            Advisory = @($rebootEnd.Advisory)
-        }
+        Reboot             = $rebootResult
         LogPath            = $script:LogFile
         ReportPath         = $effReportPath
         Outcome            = $outcome

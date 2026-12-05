@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+### Fixed
+
+- The desktop shortcut and the scheduled task import the version-less
+  module folder, so they keep working after `Update-Module` removes the
+  old version folder. The shortcut icon is copied to
+  `%LOCALAPPDATA%\WinUpdateAll\WinUpdateAll.ico` and its working directory
+  is the user profile. Shortcuts and tasks created by 0.2.0 or earlier
+  point at a version folder: create them again once after updating.
+- The Windows Update KB fallback reads localized titles: `2267602 KB`,
+  `-2267602 KB` and `KB 2267602` normalize to `KB2267602`, while version
+  numbers and download sizes do not match.
+- The size shown next to a found update is `MinDownloadSize` when Windows
+  reports one. Defender intelligence updates (the "Definition Updates"
+  classification, where Windows reports no minimum size) show no size
+  instead of the full signature package (about 1.5 GB).
+
+### Added
+
+- `Get-WinUpdateAllStatus` returns `WindowsUpdateServiceStartType`
+  (`Automatic`, `Manual`, `Disabled` or `unknown`), and the console view
+  explains a stopped service: `Stopped (starts on demand)` or
+  `Stopped (DISABLED: Windows Update cannot run)`.
+
+### Changed
+
+- `PendingReboot` in the status and `Reboot` in the run result render
+  readably under `Format-List *` (`Required=...; Blocking=...;
+  Advisory=...`); the JSON report is unchanged.
+- README: the install section explains the PSGallery trust prompt and
+  the NuGet provider step Windows PowerShell 5.1 needs on a clean
+  machine, and adds a short first-run guide.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

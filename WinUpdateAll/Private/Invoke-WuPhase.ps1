@@ -12,7 +12,8 @@ function Invoke-WuPhase {
         [string[]]$ExcludeKB = @(),
         [bool]$PendingReboot = $false
     )
-    $catUpgrade = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
+    $catUpgrade    = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'   # "Upgrades" category
+    $catDefinition = 'e0789628-ce08-4437-be74-2495b842f43b'   # "Definition Updates" category
     $entries    = New-Object System.Collections.ArrayList
 
     # Normalized here too: the phase is also reachable through tests and
@@ -49,10 +50,13 @@ function Invoke-WuPhase {
     # title carries no "KBnnnn" would otherwise be impossible to exclude.
     # The title regex stays as fallback for updates without metadata.
     $mapUpdate = {
-        param($u, $catUpgrade)
+        param($u, $catUpgrade, $catDefinition)
         $up = $false
+        $isDefinition = $false
         for ($c = 0; $c -lt $u.Categories.Count; $c++) {
-            if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
+            $catId = $u.Categories.Item($c).CategoryID
+            if ($catId -eq $catUpgrade)    { $up = $true }
+            if ($catId -eq $catDefinition) { $isDefinition = $true }
         }
         $kb = ''
         $kbIds = $null
@@ -62,9 +66,28 @@ function Invoke-WuPhase {
             if ($mKb.Success) { $kb = 'KB' + $mKb.Value }
         }
         if (-not $kb) {
-            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
-            if ($m.Success) { $kb = $m.Value.ToUpper() }
+            # Localized titles do not always write "KBnnnn": Defender
+            # intelligence updates end with "-2267602 KB" or carry
+            # "KB 2267602". KB numbers are 6 to 8 digits; the lookarounds
+            # keep version numbers (1.463.621.0) and sizes (1478.4 MB)
+            # from matching.
+            $m = [regex]::Match([string]$u.Title,
+                '(?<![A-Za-z0-9])KB\s*(\d{6,8})(?![\d.])|(?<![\d.])(\d{6,8})\s*KB(?![A-Za-z0-9])',
+                'IgnoreCase')
+            if ($m.Success) {
+                $digits = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+                $kb = 'KB' + $digits
+            }
         }
+        # MaxDownloadSize is the full package; MinDownloadSize is what the
+        # download actually fetches (a few MB for intelligence updates).
+        # Windows reports MinDownloadSize = 0 for Definition Updates, where
+        # Max is the whole signature package: show no size instead.
+        $sizeBytes = [double]$u.MaxDownloadSize
+        $minBytes  = 0.0
+        try { $minBytes = [double]$u.MinDownloadSize } catch { $minBytes = 0.0 }
+        if ($minBytes -gt 0) { $sizeBytes = $minBytes }
+        elseif ($isDefinition) { $sizeBytes = 0.0 }
         [pscustomobject]@{
             Title      = [string]$u.Title
             UpdateID   = [string]$u.Identity.UpdateID
@@ -72,7 +95,7 @@ function Invoke-WuPhase {
             IsUpgrade  = $up
             Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
             KB         = $kb
-            SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
+            SizeMB     = [math]::Round($sizeBytes / 1MB, 1)
             Downloaded = [bool]$u.IsDownloaded
         }
     }
@@ -81,14 +104,14 @@ function Invoke-WuPhase {
     # the text and rebuild the scriptblock inside the job, or the job tries
     # to run the whole source as a command name.
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
-                             -ArgumentList @($catUpgrade, $mapUpdate.ToString()) -Work {
-        param($catUpgrade, $mapSource)
+                             -ArgumentList @($catUpgrade, $catDefinition, $mapUpdate.ToString()) -Work {
+        param($catUpgrade, $catDefinition, $mapSource)
         $mapUpdate = [scriptblock]::Create($mapSource)
         $s = New-Object -ComObject Microsoft.Update.Session
         $s.ClientApplicationID = 'WinUpdateAll'
         $r = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
         for ($i = 0; $i -lt $r.Updates.Count; $i++) {
-            & $mapUpdate $r.Updates.Item($i) $catUpgrade
+            & $mapUpdate $r.Updates.Item($i) $catUpgrade $catDefinition
         }
     }
 

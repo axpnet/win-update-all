@@ -170,7 +170,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                 $null = $Label, $Work, $LimitMinutes, $HeartbeatSeconds
                 if ($Label -eq 'Windows Update search') {
                     # the job receives the mapper as source text
-                    $script:WuMapUpdate = [scriptblock]::Create([string]$ArgumentList[1])
+                    $script:WuMapUpdate = [scriptblock]::Create([string]$ArgumentList[2])
                 }
                 return [pscustomobject]@{
                     Output = @(); Status = @(); TimedOut = $false
@@ -210,6 +210,10 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             # neither: empty
             $e4 = & $script:WuMapUpdate (& $fake 'Update without any KB' $null) $catId
             $e4.KB | Should -Be ''
+
+            # localized title: digits before the KB marker
+            $e5 = & $script:WuMapUpdate (& $fake "Aggiornamento dell'intelligence per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0)" '') $catId
+            $e5.KB | Should -Be 'KB2267602'
         }
     }
 
@@ -240,17 +244,45 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
                     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
                     param([string]$ComObject)
                     $null = $ComObject
-                    $upd = [pscustomobject]@{
-                        Title           = 'Cumulative update'
-                        Identity        = [pscustomobject]@{ UpdateID = 'id-1' }
-                        Type            = 1
-                        Categories      = [pscustomobject]@{ Count = 0 }
-                        KBArticleIDs    = '5000001'
-                        MaxDownloadSize = 1MB
-                        IsDownloaded    = $false
+                    $mk = {
+                        param($title, $id, $minSize, $maxSize, $cats = @())
+                        $catList = @($cats | ForEach-Object {
+                            [pscustomobject]@{ CategoryID = $_ } })
+                        $catsObj = [pscustomobject]@{ Count = $catList.Count; List = $catList }
+                        $catsObj | Add-Member -MemberType ScriptMethod -Name Item `
+                            -Value { param($i) $this.List[$i] }
+                        [pscustomobject]@{
+                            Title           = $title
+                            Identity        = [pscustomobject]@{ UpdateID = $id }
+                            Type            = 1
+                            Categories      = $catsObj
+                            KBArticleIDs    = ''
+                            MaxDownloadSize = $maxSize
+                            MinDownloadSize = $minSize
+                            IsDownloaded    = $false
+                        }
                     }
-                    $updates = [pscustomobject]@{ Count = 1; One = $upd }
-                    $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $null = $i; $this.One }
+                    # "Definition Updates" classification: Windows reports
+                    # MinDownloadSize = 0 for it, so no size can be shown
+                    $defCat = 'e0789628-ce08-4437-be74-2495b842f43b'
+                    $updList = @(
+                        # KB only at the end of a localized (Italian) title;
+                        # MinDownloadSize is the real download, MaxDownloadSize
+                        # the full 1478.4 MB package
+                        (& $mk "Aggiornamento dell'intelligence sulla sicurezza per Microsoft Defender Antivirus -2267602 KB (versione 1.463.621.0) - Canale corrente (Generico)" 'id-it' 4MB 1478.4MB),
+                        # KB glued to the letters, English title
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.621.0)' 'id-en' 0 200MB),
+                        # KB separated from the letters by a space
+                        (& $mk 'Security Intelligence Update for Microsoft Defender Antivirus - KB 3355443 (Version 1.463.621.0)' 'id-en2' 0 10MB),
+                        # no KB anywhere
+                        (& $mk 'Aggiornamento cumulativo per Windows' 'id-none' 0 10MB),
+                        # a version number and a size, but no KB
+                        (& $mk 'Aggiornamento (versione 1.463.621.0) - 1478.4 MB' 'id-ver' 0 10MB),
+                        # a definition update: Min 0 must hide the 1.5 GB Max
+                        (& $mk 'Security intelligence update for Microsoft Defender Antivirus' 'id-def' 0 1.5GB $defCat)
+                    )
+                    $updates = [pscustomobject]@{ Count = $updList.Count; List = $updList }
+                    $updates | Add-Member -MemberType ScriptMethod -Name Item -Value { param($i) $this.List[$i] }
                     $result = [pscustomobject]@{ Updates = $updates }
                     $searcher = [pscustomobject]@{ Result = $result }
                     $searcher | Add-Member -MemberType ScriptMethod -Name Search -Value { param($q) $null = $q; $this.Result }
@@ -267,9 +299,24 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             finally {
                 Remove-Job -Job $job -Force
             }
-            $out.Count | Should -Be 1
-            $out[0].KB | Should -Be 'KB5000001'
-            $out[0].UpdateID | Should -Be 'id-1'
+            $out.Count | Should -Be 6
+            $out[0].KB | Should -Be 'KB2267602'
+            $out[0].UpdateID | Should -Be 'id-it'
+            $out[1].KB | Should -Be 'KB2267602'
+            $out[1].UpdateID | Should -Be 'id-en'
+            $out[2].KB | Should -Be 'KB3355443'
+            $out[2].UpdateID | Should -Be 'id-en2'
+            $out[3].KB | Should -Be ''
+            $out[3].UpdateID | Should -Be 'id-none'
+            $out[4].KB | Should -Be ''
+            $out[4].UpdateID | Should -Be 'id-ver'
+            $out[5].UpdateID | Should -Be 'id-def'
+            # MinDownloadSize wins when reported; MaxDownloadSize otherwise,
+            # except Definition Updates with Min 0 which report no size
+            $out[0].SizeMB | Should -Be 4
+            $out[1].SizeMB | Should -Be 200
+            $out[2].SizeMB | Should -Be 10
+            $out[5].SizeMB | Should -Be 0
         }
     }
 
