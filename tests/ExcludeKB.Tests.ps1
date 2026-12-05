@@ -37,6 +37,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             $script:RunAborted     = $false
             $script:RebootNeeded   = $false
             $script:InstallIds     = $null
+            $script:WuMapUpdate    = $null
         }
     }
 
@@ -50,6 +51,7 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             $script:RunAborted   = $null
             $script:RebootNeeded = $null
             $script:InstallIds   = $null
+            $script:WuMapUpdate  = $null
         }
     }
 
@@ -158,6 +160,55 @@ Describe 'Invoke-WuPhase -ExcludeKB' {
             $entries = @($script:PhaseData['WindowsUpdate'].Entries)
             ($entries | Where-Object KB -eq 'KB2222222').Result | Should -Be 'excluded'
             $script:PhaseData['WindowsUpdate'].Status | Should -Be 'nothing-selected'
+        }
+    }
+
+    It 'reads the KB from KBArticleIDs when the title carries none' {
+        InModuleScope WinUpdateAll {
+            Mock Invoke-Watched {
+                param($Label, $Work, $ArgumentList, $LimitMinutes, $HeartbeatSeconds)
+                $null = $Label, $Work, $LimitMinutes, $HeartbeatSeconds
+                if ($Label -eq 'Windows Update search') {
+                    $script:WuMapUpdate = $ArgumentList[1]
+                }
+                return [pscustomobject]@{
+                    Output = @(); Status = @(); TimedOut = $false
+                    Error = $null; Seconds = 1 }
+            }
+
+            Invoke-WuPhase -CheckOnly -Auto
+            $script:WuMapUpdate | Should -Not -BeNullOrEmpty
+
+            $fake = {
+                param($title, $kbIds)
+                [pscustomobject]@{
+                    Title          = $title
+                    UpdateID       = 'id-kb'
+                    Identity       = [pscustomobject]@{ UpdateID = 'id-kb' }
+                    Type           = 1
+                    Categories     = [pscustomobject]@{ Count = 0 }
+                    KBArticleIDs   = $kbIds
+                    MaxDownloadSize = 10MB
+                    IsDownloaded   = $false
+                }
+            }
+            $catId = '3689bdc8-b205-4af4-8d4a-a63924c5e9d5'
+
+            # KB only in the metadata: the title has no KBnnnn at all
+            $e1 = & $script:WuMapUpdate (& $fake 'Cumulative update without a KB' '987654, 111222') $catId
+            $e1.KB | Should -Be 'KB987654'
+
+            # metadata wins over a different KB in the title
+            $e2 = & $script:WuMapUpdate (& $fake 'Update KB5555555' '7777777') $catId
+            $e2.KB | Should -Be 'KB7777777'
+
+            # no metadata: fall back to the title regex
+            $e3 = & $script:WuMapUpdate (& $fake 'Update KB5555555' '') $catId
+            $e3.KB | Should -Be 'KB5555555'
+
+            # neither: empty
+            $e4 = & $script:WuMapUpdate (& $fake 'Update without any KB' $null) $catId
+            $e4.KB | Should -Be ''
         }
     }
 

@@ -41,29 +41,50 @@ function Invoke-WuPhase {
     # interactive prompt is about to ask about it: those lines must reach
     # the console or the question refers to nothing visible.
     $showList = $script:Quiet -and -not $CheckOnly -and -not $Auto -and -not $WhatIf
+
+    # Maps one IUpdate to the entry shape used below. It is a self-contained
+    # scriptblock passed into the job through ArgumentList: the job is a
+    # separate process and cannot see module functions. The KB number comes
+    # from KBArticleIDs first (the first id, as KB<digits>): an update whose
+    # title carries no "KBnnnn" would otherwise be impossible to exclude.
+    # The title regex stays as fallback for updates without metadata.
+    $mapUpdate = {
+        param($u, $catUpgrade)
+        $up = $false
+        for ($c = 0; $c -lt $u.Categories.Count; $c++) {
+            if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
+        }
+        $kb = ''
+        $kbIds = $null
+        try { $kbIds = $u.KBArticleIDs } catch { $kbIds = $null }
+        if ($kbIds) {
+            $mKb = [regex]::Match([string]$kbIds, '\d+')
+            if ($mKb.Success) { $kb = 'KB' + $mKb.Value }
+        }
+        if (-not $kb) {
+            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
+            if ($m.Success) { $kb = $m.Value.ToUpper() }
+        }
+        [pscustomobject]@{
+            Title      = [string]$u.Title
+            UpdateID   = [string]$u.Identity.UpdateID
+            IsDriver   = ($u.Type -eq 2)
+            IsUpgrade  = $up
+            Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
+            KB         = $kb
+            SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
+            Downloaded = [bool]$u.IsDownloaded
+        }
+    }
+
     $search = Invoke-Watched -Label 'Windows Update search' -LimitMinutes 20 `
-                             -ArgumentList @($catUpgrade) -Work {
-        param($catUpgrade)
+                             -ArgumentList @($catUpgrade, $mapUpdate) -Work {
+        param($catUpgrade, $mapUpdate)
         $s = New-Object -ComObject Microsoft.Update.Session
         $s.ClientApplicationID = 'WinUpdateAll'
         $r = $s.CreateUpdateSearcher().Search('IsInstalled=0 AND IsHidden=0')
         for ($i = 0; $i -lt $r.Updates.Count; $i++) {
-            $u  = $r.Updates.Item($i)
-            $up = $false
-            for ($c = 0; $c -lt $u.Categories.Count; $c++) {
-                if ($u.Categories.Item($c).CategoryID -eq $catUpgrade) { $up = $true }
-            }
-            $m = [regex]::Match([string]$u.Title, 'KB\d+', 'IgnoreCase')
-            [pscustomobject]@{
-                Title      = [string]$u.Title
-                UpdateID   = [string]$u.Identity.UpdateID
-                IsDriver   = ($u.Type -eq 2)
-                IsUpgrade  = $up
-                Kind       = $(if ($up) { 'feature' } elseif ($u.Type -eq 2) { 'driver' } else { 'normal' })
-                KB         = $(if ($m.Success) { $m.Value.ToUpper() } else { '' })
-                SizeMB     = [math]::Round($u.MaxDownloadSize / 1MB, 1)
-                Downloaded = [bool]$u.IsDownloaded
-            }
+            & $mapUpdate $r.Updates.Item($i) $catUpgrade
         }
     }
 
